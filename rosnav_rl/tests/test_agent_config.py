@@ -237,6 +237,16 @@ class TestManipulator:
 
         assert ManipulatorActionSpace.from_config(arm).stow_positions == [-1.0, 2.0]
 
+    def test_from_config_drops_a_stow_pose_missing_a_chain_joint(self):
+        arm = _Arm(chain=["shoulder", "elbow"], named_poses={"stow": {"shoulder": -1.0}})
+
+        assert ManipulatorActionSpace.from_config(arm).stow_positions is None
+
+    def test_from_config_ignores_other_named_poses(self):
+        arm = _Arm(chain=["shoulder"], named_poses={"home": {"shoulder": 0.0}})
+
+        assert ManipulatorActionSpace.from_config(arm).stow_positions is None
+
 
 # ============================================================
 # GripperActionSpace
