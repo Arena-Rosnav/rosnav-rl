@@ -19,6 +19,7 @@ from rosnav_rl.observations.utils.types import (
     RobotActionVector,
     SafetyStatus,
     SubgoalRelativePosition,
+    is_untracked_pose,
 )
 
 from ..constants import DEFAULTS, DONE_REASONS
@@ -2468,6 +2469,8 @@ class RewardObjectLifted(RewardUnit):
 
         z = float(target_pose[2])
         if self._z0 is None:
+            if is_untracked_pose(target_pose):
+                return
             self._z0 = z
 
         grasping = self._target in grasp_state.other

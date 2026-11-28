@@ -64,6 +64,7 @@ from ..utils.types import (
     RobotVelocity,
     SafetyStatus,
     SubgoalLocation,
+    is_untracked_pose,
 )
 from .base import Generator
 
@@ -1319,9 +1320,7 @@ class GraspPointGenerator(Generator[Pose3D]):
         end_effector_pose: Pose3D,
         **kwargs: Any,
     ) -> Pose3D:
-        if any(
-            np.linalg.norm(pose[:3]) < 1e-6 for pose in (left_finger_tip_pose, right_finger_tip_pose, end_effector_pose)
-        ):
+        if any(is_untracked_pose(pose) for pose in (left_finger_tip_pose, right_finger_tip_pose, end_effector_pose)):
             return self._last_pose
 
         self._last_pose = np.concatenate(

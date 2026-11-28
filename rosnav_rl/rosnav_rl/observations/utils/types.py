@@ -702,11 +702,18 @@ GraspStateSpec = Annotated[
     ),
 ]
 
+
+def is_untracked_pose(pose: Pose3D) -> bool:
+    """True for the zero pose a TF pose generator holds before its frame exists."""
+    return bool(np.linalg.norm(pose[:3]) < 1e-6)
+
+
 # Export all type annotations for easy importing
 __all__ = [
     "DataSpec",
     "Pose2D",
     "Pose3D",
+    "is_untracked_pose",
     "RelativePose3D",
     "LidarRanges",
     "RobotRelativePosition",

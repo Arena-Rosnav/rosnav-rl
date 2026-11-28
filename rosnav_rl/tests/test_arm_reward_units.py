@@ -1,11 +1,10 @@
 """Arm goal reward units read their tolerances from the unit params."""
 
-from types import SimpleNamespace
-
 import numpy as np
 import pytest
 
 from rosnav_rl.cfg.parameters import AgentParameters
+from rosnav_rl.observations.utils.types import GraspState
 from rosnav_rl.reward.constants import DONE_REASONS
 from rosnav_rl.reward.reward_function import RewardFunction
 
@@ -21,8 +20,8 @@ def _pose2d(x=0.0, y=0.0, yaw=0.0) -> np.ndarray:
     return np.array([x, y, yaw], dtype=np.float32)
 
 
-def _grasp_state(*grasped: str) -> SimpleNamespace:
-    return SimpleNamespace(other=set(grasped))
+def _grasp_state(*grasped: str) -> GraspState:
+    return GraspState(other=tuple(grasped))
 
 
 def _step(reward_function: RewardFunction, **obs) -> tuple[float, dict]:
@@ -142,7 +141,7 @@ def _object_lifted(**overrides) -> RewardFunction:
 def _lift_step(reward_function: RewardFunction, z: float, *, grasped=True) -> tuple[float, dict]:
     return _step(
         reward_function,
-        target_pose=_pose3d(0.0, 0.0, z),
+        target_pose=_pose3d(1.0, 0.0, z),
         grasp_state=_grasp_state(TARGET) if grasped else _grasp_state(),
     )
 
@@ -229,6 +228,16 @@ def test_object_lifted_awards_only_once():
     assert _lift_step(rf, 0.2)[0] == pytest.approx(5.0)
 
     assert _lift_step(rf, 0.3)[0] == 0.0
+
+
+def test_object_lifted_takes_its_spawn_height_from_the_first_tracked_pose():
+    rf = _object_lifted(lift_steps=1)
+
+    _step(rf, target_pose=_pose3d(), grasp_state=_grasp_state(TARGET))
+
+    assert _lift_step(rf, 0.5)[0] == 0.0
+    assert _lift_step(rf, 0.55)[0] == 0.0
+    assert _lift_step(rf, 0.7)[0] == pytest.approx(5.0)
 
 
 def test_object_lifted_reset_rearms_the_award():
