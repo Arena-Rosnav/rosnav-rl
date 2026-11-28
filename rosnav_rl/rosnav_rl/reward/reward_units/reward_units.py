@@ -2108,6 +2108,7 @@ class RewardGraspSuccess(RewardUnit):
         "grasp_state": GraspStateSpec,
     }
 
+    @check_params
     def __init__(
         self,
         reward_function: RewardFunction,
