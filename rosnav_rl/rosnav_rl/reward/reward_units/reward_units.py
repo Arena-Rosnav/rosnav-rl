@@ -5,6 +5,7 @@ from typing import Any
 import numpy as np
 
 from rosnav_rl.cfg.parameters import AgentParameters
+from rosnav_rl.observations.utils.static import DONE_REASONS
 from rosnav_rl.observations.utils.types import (
     DistanceAngleMetrics,
     GoalRelativePosition,
@@ -22,7 +23,7 @@ from rosnav_rl.observations.utils.types import (
     is_untracked_pose,
 )
 
-from ..constants import DEFAULTS, DONE_REASONS
+from ..constants import DEFAULTS
 from ..reward_function import RewardFunction
 from ..utils import check_params
 from .base_reward_units import RewardUnit

@@ -218,7 +218,7 @@ rosnav_rl/
 │
 ├── reward/                  # Reward system
 │   ├── reward_function.py   # RewardFunction (composite, parallel ThreadPoolExecutor)
-│   ├── constants.py         # REWARD_CONSTANTS, DONE_REASONS, per-unit DEFAULTS
+│   ├── constants.py         # REWARD_CONSTANTS, per-unit DEFAULTS
 │   ├── utils.py             # @check_params decorator
 │   └── reward_units/
 │       ├── base_reward_units.py   # RewardUnit ABC (RequiresProtocol + ErrorReportingMixin)

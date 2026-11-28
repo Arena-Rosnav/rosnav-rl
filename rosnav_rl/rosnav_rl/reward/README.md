@@ -9,7 +9,7 @@
 ```
 reward/
 ├── reward_function.py           # RewardFunction — composite orchestrator
-├── constants.py                 # REWARD_CONSTANTS, DONE_REASONS, DEFAULTS
+├── constants.py                 # REWARD_CONSTANTS, DEFAULTS
 ├── utils.py                     # @check_params decorator, point cloud helpers
 ├── reward_functions.md          # Legacy reward documentation
 └── reward_units/

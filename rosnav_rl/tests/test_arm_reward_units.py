@@ -5,7 +5,7 @@ import pytest
 
 from rosnav_rl.cfg.parameters import AgentParameters
 from rosnav_rl.observations.utils.types import GraspState
-from rosnav_rl.reward.constants import DONE_REASONS
+from rosnav_rl.observations import DONE_REASONS
 from rosnav_rl.reward.reward_function import RewardFunction
 
 PARAMS = AgentParameters()

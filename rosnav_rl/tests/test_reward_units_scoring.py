@@ -7,7 +7,7 @@ import pytest
 
 from rosnav_rl.cfg.parameters import AgentParameters
 from rosnav_rl.observations.utils.pose import Pose2DType
-from rosnav_rl.reward.constants import DONE_REASONS
+from rosnav_rl.observations import DONE_REASONS
 from rosnav_rl.reward.reward_function import RewardFunction
 from rosnav_rl.reward.reward_units.reward_units import (
     RewardAbruptVelocityChange,
