@@ -16,6 +16,7 @@ from rosnav_rl.observations.data_sources.generators import (
     ArenaPedestrianRelativeLocationGenerator,
     ArenaPedestrianRelativeVelGenerator,
     ArenaPedestrianStateGenerator,
+    GraspStateGenerator,
     ObjectPoseTFGenerator,
     PedestrianDistanceGenerator,
     PedestrianLocationGenerator,
@@ -25,6 +26,7 @@ from rosnav_rl.observations.data_sources.generators import (
     RobotPoseTFGenerator,
 )
 from rosnav_rl.observations.utils.pose import Pose2DType
+from rosnav_rl.observations.utils.types import ContactData, GraspState
 
 PARAMS = AgentParameters()
 
@@ -375,3 +377,10 @@ def test_end_effector_generator_holds_its_pose_and_warns_once_while_the_frame_is
     np.testing.assert_allclose(first, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0])
     np.testing.assert_allclose(second, first)
     assert capfd.readouterr().err.count("Waiting for transform from 'env_1/ur5/tool0'") == 1
+
+
+def test_grasp_state_is_empty_when_the_first_transform_lookup_fails(node):
+    gen = GraspStateGenerator(name="grasp_state", node=node, left_frame="left_tip", right_frame="right_tip")
+    contacts = {"left_fingertip_contact": ContactData(), "right_fingertip_contact": ContactData()}
+
+    assert gen.get_observation(contacts) == GraspState()

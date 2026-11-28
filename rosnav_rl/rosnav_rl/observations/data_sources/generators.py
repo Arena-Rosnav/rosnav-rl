@@ -1508,10 +1508,10 @@ class GraspStateGenerator(Generator[GraspState]):
         self._listener = tf2_ros.TransformListener(self._buffer, node)
         self._left, self._right, self._target_frame = left_frame, right_frame, target_frame
         self._tol, self._align = inside_tolerance, min_normal_alignment
+        self._last_frames: tuple[np.ndarray, np.ndarray] | None = None
+        self._last_ok = 0.0
 
     def _lookup(self) -> tuple[np.ndarray, np.ndarray] | None:
-        if self._buffer is None:
-            return None
         try:
             left = self._buffer.lookup_transform(
                 self._target_frame,
@@ -1542,8 +1542,6 @@ class GraspStateGenerator(Generator[GraspState]):
         self, reading: ContactData, p_own: np.ndarray, p_other: np.ndarray, tol: float, min_align: float
     ) -> tuple[ContactPoint, ...]:
         """Contacts on the jaw-facing side of one pad."""
-        if reading is None:
-            return ()
         axis = p_other - p_own
         length = np.linalg.norm(axis)
         if length < 1e-6:
