@@ -1295,7 +1295,9 @@ class ObjectPoseTFGenerator(Generator[Pose3D]):
         return self._last_pose
 
 
-class GraspPointGnerator(Generator[Pose3D]):
+class GraspPointGenerator(Generator[Pose3D]):
+    """Midpoint of the fingertips with the end effector orientation."""
+
     requires = {
         "left_finger_tip_pose": Pose3D,
         "right_finger_tip_pose": Pose3D,
