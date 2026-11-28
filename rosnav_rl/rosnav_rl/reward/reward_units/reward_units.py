@@ -2346,7 +2346,7 @@ class RewardArmReach(RewardUnit):
         reach_blend: float = DEFAULTS.ARM_REACH.REACH_BLEND,
         max_step_distance: float = DEFAULTS.ARM_REACH.MAX_STEP_DISTANCE,
         max_step_angle: float = DEFAULTS.ARM_REACH.MAX_STEP_ANGLE,
-        _on_safe_dist_violation: bool = DEFAULTS.ARM_APPROACH_GOAL._ON_SAFE_DIST_VIOLATION,
+        _on_safe_dist_violation: bool = DEFAULTS.ARM_REACH._ON_SAFE_DIST_VIOLATION,
         *args: Any,
         **kwargs: Any,
     ) -> None:
