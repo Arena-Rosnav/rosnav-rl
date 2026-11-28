@@ -2248,7 +2248,7 @@ class RewardObjectRetention(RewardUnit):
 
 @RewardUnitFactory.register("delivery_success")
 class RewardDeliverySuccess(RewardUnit):
-    """Rewards Sucessfull delivery of a target object to a target loacation."""
+    """Rewards successful delivery of a target object to a target location."""
 
     requires = {
         "grasp_state": GraspStateSpec,
@@ -2417,7 +2417,7 @@ class RewardArmReach(RewardUnit):
 
 @RewardUnitFactory.register("object_lifted")
 class RewardObjectLifted(RewardUnit):
-    """Success when the grasped target rises aboce its spawn height and stays there."""
+    """Success when the grasped target rises above its spawn height and stays there."""
 
     requires = {
         "target_pose": Pose3D,

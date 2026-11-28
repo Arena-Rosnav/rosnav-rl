@@ -47,7 +47,7 @@ def test_other_datasources_are_untouched():
     assert config["datasources"]["front_laser"]["params"] == {"topic": "lidar"}
 
 
-def test_end_effector_generator_points_at_the_arm_tip_under_the_robot_frame():
+def test_robot_scoped_object_pose_generator_prefixes_its_source_frame_with_the_robot():
     config = {
         "datasources": {
             "ee": {"type": "ObjectPoseTFGenerator", "scope": "robot", "params": {"source_frame": "robot_arm_tool0"}},

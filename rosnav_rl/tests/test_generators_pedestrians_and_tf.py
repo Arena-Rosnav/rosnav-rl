@@ -348,12 +348,12 @@ def pose3d_transform(parent, child, x, y, z):
     return stamped
 
 
-def test_end_effector_generator_requires_a_source_frame(node):
+def test_object_pose_generator_requires_a_source_frame(node):
     with pytest.raises(ValueError, match="non-empty source_frame"):
         ObjectPoseTFGenerator(name="end_effector_pose", node=node)
 
 
-def test_end_effector_generator_reads_its_own_robots_tip_frame(node):
+def test_object_pose_generator_reads_the_transform_inside_its_target_frame(node):
     gen = ObjectPoseTFGenerator(
         name="end_effector_pose", node=node, source_frame="env_1/ur5/tool0", target_frame="env_1/ur5/base_link"
     )
@@ -365,7 +365,7 @@ def test_end_effector_generator_reads_its_own_robots_tip_frame(node):
     np.testing.assert_allclose(pose, [0.4, -0.1, 0.6, 0.0, 0.0, 0.0, 1.0], atol=1e-6)
 
 
-def test_end_effector_generator_holds_its_pose_and_warns_once_while_the_frame_is_missing(node, capfd):
+def test_object_pose_generator_holds_its_pose_and_warns_once_while_the_frame_is_missing(node, capfd):
     gen = ObjectPoseTFGenerator(
         name="end_effector_pose", node=node, source_frame="env_1/ur5/tool0", target_frame="env_1/ur5/base_link"
     )

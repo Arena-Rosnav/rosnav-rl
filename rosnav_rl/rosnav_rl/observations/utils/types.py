@@ -650,7 +650,7 @@ class ContactPoint:
 
 @dataclass(frozen=True)
 class ContactData:
-    """All cotacts reported by a contact sensor."""
+    """All contacts reported by a contact sensor."""
 
     contacts: tuple[ContactPoint, ...] = ()
 
@@ -667,14 +667,13 @@ ContactDataSpec = Annotated[
         units="position: m (x,y,z), normal: unitless (x,y,z), depth: m, wrench: N | Nm (Fx,Fy,Fz,Tx,Ty,Tz)",
         constraints="empty tuple means no contact",
         example=(
-            "ContactReading(contacts=("
+            "ContactData(contacts=("
             "ContactPoint("
             "other='target_box::box_link', "
             "position=array([0.45, 0.12, 0.05]), "
             "normal=array([0.0, -1.0, 0.0]), "
             "depth=0.003, "
-            "wrench=array([12.5, 0.2, -1.1, 0.0, 0.0, 0.0]), "
-            "inward=True"
+            "wrench=array([12.5, 0.2, -1.1, 0.0, 0.0, 0.0])"
             "),)"
             ")"
         ),
@@ -698,7 +697,7 @@ GraspStateSpec = Annotated[
         shape="tuple of model names",
         source="Contact data.",
         constraints="empty tuple means nothing is grasped",
-        example="GraspState(grasping=True, other='target_cube')",
+        example="GraspState(other=('target_cube',))",
     ),
 ]
 
@@ -764,4 +763,6 @@ __all__ = [
     "ContactPoint",
     "ContactData",
     "ContactDataSpec",
+    "GraspState",
+    "GraspStateSpec",
 ]
