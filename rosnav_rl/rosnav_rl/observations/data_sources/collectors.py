@@ -237,7 +237,7 @@ class JointTrajectoryCollector(Collector[trajectory_msgs.JointTrajectory, ArmAct
         return positions, tfs
 
 
-class GripperStateCollector(Collector[control_actions.GripperCommand.Feedback, GripperState]):
+class GripperStateCollector(Collector[control_actions.GripperCommand.Impl.FeedbackMessage, GripperState]):
     """
     Collects gripper state from the gripper action server feedback topic.
 
@@ -245,12 +245,13 @@ class GripperStateCollector(Collector[control_actions.GripperCommand.Feedback, G
     and exposes position, effort, stalled, and reached_goal.
     """
 
-    def _preprocess(self, msg: control_actions.GripperCommand.Feedback) -> GripperState:
+    def _preprocess(self, msg: control_actions.GripperCommand.Impl.FeedbackMessage) -> GripperState:
+        feedback = msg.feedback
         return {
-            "position": float(msg.position),
-            "effort": float(msg.effort),
-            "stalled": bool(msg.stalled),
-            "reached_goal": bool(msg.reached_goal),
+            "position": float(feedback.position),
+            "effort": float(feedback.effort),
+            "stalled": bool(feedback.stalled),
+            "reached_goal": bool(feedback.reached_goal),
         }
 
 
