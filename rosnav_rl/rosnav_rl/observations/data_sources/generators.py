@@ -1267,7 +1267,7 @@ class ObjectPoseTFGenerator(Generator[Pose3D]):
                     self.TARGET_FRAME,
                     self.SOURCE_FRAME,
                     rclpy.time.Time(),
-                    timeout=rclpy.duration.Duration(seconds=1.0),
+                    timeout=rclpy.duration.Duration(seconds=0.0),
                 ):
                     self._warn(f"Waiting for transform from '{self.SOURCE_FRAME}' to '{self.TARGET_FRAME}'")
                     return self._last_pose
@@ -1281,7 +1281,7 @@ class ObjectPoseTFGenerator(Generator[Pose3D]):
                 self.TARGET_FRAME,
                 self.SOURCE_FRAME,
                 rclpy.time.Time(),
-                timeout=rclpy.duration.Duration(seconds=0.1),
+                timeout=rclpy.duration.Duration(seconds=0.0),
             )
             trans = transform_stamped.transform.translation
             rot = transform_stamped.transform.rotation
