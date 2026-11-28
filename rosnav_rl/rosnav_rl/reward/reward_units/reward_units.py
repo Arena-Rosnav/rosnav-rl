@@ -2505,7 +2505,9 @@ class RewardGoalReachedNavigation(RewardGoalReached):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self._reward_given = False
-        self._last_goal = None
+
+    def reset(self) -> None:
+        self._reward_given = False
 
     def __call__(
         self,
@@ -2515,11 +2517,12 @@ class RewardGoalReachedNavigation(RewardGoalReached):
         *args: Any,
         **kwargs: Any,
     ) -> None:
-        """Calculates the reward when the goal is reached without ending the episode."""
+        """Pays the reward once on entering the goal radius without ending the episode."""
         target_distance = dist_angle_to_subgoal[0] if self._follow_subgoal else dist_angle_to_goal[0]
+        inside = target_distance < simulation_state_container.goal_radius
 
-        if target_distance < simulation_state_container.goal_radius:
+        if inside and not self._reward_given:
             self.add_reward(self._reward)
+        self._reward_given = inside
 
-        # Always return not done so the episode continues
         self.add_info(self.NOT_DONE_INFO)

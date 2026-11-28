@@ -254,6 +254,32 @@ def test_object_lifted_reset_rearms_the_award():
     assert reward == pytest.approx(5.0)
 
 
+def _goal_step(reward_function: RewardFunction, distance: float) -> tuple[float, dict]:
+    metrics = np.array([distance, 0.0], dtype=np.float32)
+    return _step(reward_function, dist_angle_to_goal=metrics, dist_angle_to_subgoal=metrics)
+
+
+def test_goal_reached_navigation_pays_once_per_goal_and_never_ends_the_episode():
+    rf = RewardFunction({"goal_reached_navigation": {"reward": 5.0}})
+
+    reward, info = _goal_step(rf, 0.3)
+    assert reward == pytest.approx(5.0)
+    assert info["is_done"] is False
+
+    assert _goal_step(rf, 0.2)[0] == 0.0
+    assert _goal_step(rf, 3.0)[0] == 0.0
+    assert _goal_step(rf, 0.3)[0] == pytest.approx(5.0)
+
+
+def test_goal_reached_navigation_reset_rearms_the_reward():
+    rf = RewardFunction({"goal_reached_navigation": {"reward": 5.0}})
+    _goal_step(rf, 0.3)
+
+    rf.reset()
+
+    assert _goal_step(rf, 0.3)[0] == pytest.approx(5.0)
+
+
 @pytest.mark.parametrize(
     "units",
     [
