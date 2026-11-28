@@ -247,6 +247,21 @@ class TestManipulator:
 
         assert ManipulatorActionSpace.from_config(arm).stow_positions is None
 
+    def test_velocity_limits_must_match_the_joint_count(self):
+        with pytest.raises(ValueError, match="one entry per joint"):
+            _manipulator([(-1, 1), (-2, 2)], velocity_limits=[1.0])
+
+    def test_stow_positions_must_match_the_joint_count(self):
+        with pytest.raises(ValueError, match="one entry per joint"):
+            ManipulatorActionSpace(
+                joint_names=["a", "b"],
+                position_limits=[(-1, 1), (-1, 1)],
+                velocity_limits=[1.0, 1.0],
+                controller="arm_controller",
+                tip_link="tool0",
+                stow_positions=[0.0],
+            )
+
 
 # ============================================================
 # GripperActionSpace

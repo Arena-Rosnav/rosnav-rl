@@ -67,7 +67,7 @@ from typing import Annotated, Any, Literal, Protocol, SupportsFloat, cast
 
 import numpy as np
 from gymnasium import spaces
-from pydantic import BaseModel, Discriminator, Field, field_validator
+from pydantic import BaseModel, Discriminator, Field, field_validator, model_validator
 
 from rosnav_rl.utils.type_aliases.action import DecodedAction
 
@@ -467,6 +467,19 @@ class ManipulatorActionSpace(BaseActionSpace, frozen=True):
     controller: str
     tip_link: str
     stow_positions: list[float] | None = None
+
+    @model_validator(mode="after")
+    def _validate_lengths(self) -> ManipulatorActionSpace:
+        lengths = {
+            "joint_names": len(self.joint_names),
+            "position_limits": len(self.position_limits),
+            "velocity_limits": len(self.velocity_limits),
+        }
+        if self.stow_positions is not None:
+            lengths["stow_positions"] = len(self.stow_positions)
+        if len(set(lengths.values())) != 1:
+            raise ValueError(f"arm fields must have one entry per joint, got {lengths}")
+        return self
 
     @property
     def num_dof(self) -> int:
