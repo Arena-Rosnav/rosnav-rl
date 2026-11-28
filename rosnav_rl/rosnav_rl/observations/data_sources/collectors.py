@@ -238,12 +238,7 @@ class JointTrajectoryCollector(Collector[trajectory_msgs.JointTrajectory, ArmAct
 
 
 class GripperStateCollector(Collector[control_actions.GripperCommand.Impl.FeedbackMessage, GripperState]):
-    """
-    Collects gripper state from the gripper action server feedback topic.
-
-    Subscribes to the action feedback topic (e.g. ``<gripper_controller>/gripper_cmd/_action/feedback``)
-    and exposes position, effort, stalled, and reached_goal.
-    """
+    """Collects gripper state from the gripper action feedback topic."""
 
     def _preprocess(self, msg: control_actions.GripperCommand.Impl.FeedbackMessage) -> GripperState:
         feedback = msg.feedback
@@ -276,7 +271,6 @@ class ContactCollector(Collector[ros_gz_interfaces.Contacts, ContactData]):
 
         super().__init__(name, topic, node, up_to_date_required=False, **kwargs)
 
-        # gz-sim only publishes while a contact exists, so a reading must expire.
         self.expiry = expiry
 
     def _preprocess(self, msg: ros_gz_interfaces.Contacts) -> ContactData:
@@ -322,7 +316,7 @@ class ContactCollector(Collector[ros_gz_interfaces.Contacts, ContactData]):
         return ContactData(tuple(contacts))
 
     def get_observation(self, obs_dict: dict[str, Any] | None = None, **kwargs: Any) -> ContactData:
-        """The sensor only publishes while a contact exists; expire stale readings."""
+        """Empty once the last reading is older than expiry."""
         if self._clock is not None and self.age > self.expiry:
             return ContactData()
         return self._value if self._value is not None else ContactData()

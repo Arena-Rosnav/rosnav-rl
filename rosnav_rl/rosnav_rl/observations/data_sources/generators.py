@@ -1333,18 +1333,7 @@ class GraspPointGenerator(Generator[Pose3D]):
 
 
 class GraspDistanceAngleGenerator(Generator[DistanceAngleMetrics]):
-    """3D distance and approach-angle error for a grasp.
-
-    Returns ``[distance_m, angle_rad]`` where ``angle_rad`` is the angle between the
-    grasp tool's z-axis and the approach direction ``grasp_point -> target_pose``.
-    The target's orientation is ignored.
-
-    Technical Specifications:
-    - Input: grasp_point and target_pose (Pose3D)
-    - Output: [translational_distance, rotational_error_radians]
-
-    Output Format: np.ndarray of shape (2,)
-    """
+    """Distance and approach-angle error from the grasp point to the target."""
 
     requires = {
         "grasp_point": Pose3D,

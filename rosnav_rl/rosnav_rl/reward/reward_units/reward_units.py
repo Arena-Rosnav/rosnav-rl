@@ -2097,11 +2097,6 @@ class RewardLinearVelBoost(RewardUnit):
         pass
 
 
-# ================ MOBILE MANIPULATION ================ #
-
-# ===================== GRASPING ====================== #
-
-
 @RewardUnitFactory.register("grasp")
 class RewardGraspSuccess(RewardUnit):
     """Rewards grasping the target object."""
@@ -2138,7 +2133,6 @@ class RewardGraspSuccess(RewardUnit):
 
         grasping = grasp_state.grasping and self._target in grasp_state.other
 
-        # Reward the onset, not every step of a sustained grasp.
         if grasping and not self._was_grasping:
             self.add_reward(self._reward)
         self._was_grasping = grasping
@@ -2149,13 +2143,7 @@ class RewardGraspSuccess(RewardUnit):
 
 @RewardUnitFactory.register("object_retention")
 class RewardObjectRetention(RewardUnit):
-    """Penalise losing the target after it has been stably grasped.
-
-    Fires once per drop event, once the target has been absent from the grasp
-    state for ``drop_steps`` consecutive steps. Suppressed near the delivery
-    zone, where releasing the object is the intended action. Optionally ends
-    the episode as a mission failure.
-    """
+    """Penalizes losing the target after it was stably grasped."""
 
     requires = {
         "grasp_state": GraspStateSpec,
@@ -2321,9 +2309,6 @@ class RewardDeliverySuccess(RewardUnit):
 
         self.add_reward(self._reward)
         self.add_info(self.DONE_INFO)
-
-
-# =================== ARM MOVEMENT ==================== #
 
 
 @RewardUnitFactory.register("arm_reach")
@@ -2493,15 +2478,9 @@ class RewardObjectLifted(RewardUnit):
                 self.add_info(self.DONE_INFO)
 
 
-# =================== NAVIGATION ==================== #
-
-
 @RewardUnitFactory.register("goal_reached_navigation")
 class RewardGoalReachedNavigation(RewardGoalReached):
-    """
-    Reward unit that provides a positive reward when the robot reaches
-    within the goal radius, but does NOT terminate the episode.
-    """
+    """Pays a reward on reaching the goal radius without ending the episode."""
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)

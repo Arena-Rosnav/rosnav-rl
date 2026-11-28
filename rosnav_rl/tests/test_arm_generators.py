@@ -32,7 +32,6 @@ def metrics(gen, grasp_point, target_pose) -> np.ndarray:
 def test_distance_and_approach_angle_come_from_grasp_point_and_target():
     gen = GraspDistanceAngleGenerator(name="grasp_dist_angle")
 
-    # tool z tilted 0.5 rad about x away from +z; target 0.5 m along +z
     grasp_point = pose((0.0, 0.0, 0.0), quat_axis("x", 0.5))
     target_pose = pose((0.0, 0.0, 0.5))
 
@@ -59,7 +58,6 @@ def test_target_orientation_is_ignored():
 def test_approach_direction_points_from_grasp_point_to_target():
     gen = GraspDistanceAngleGenerator(name="grasp_dist_angle")
 
-    # tool z is +x and the target lies at +x, so the tool is aligned (0, not pi)
     grasp_point = pose((0.0, 0.0, 0.0), quat_axis("y", np.pi / 2))
     target_pose = pose((0.5, 0.0, 0.0))
 
