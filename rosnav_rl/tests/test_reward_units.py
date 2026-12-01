@@ -37,7 +37,8 @@ from rosnav_rl.reward.reward_units.reward_units import (
     RewardLinearVelBoost,
     RewardMaxStepsExceeded,
 )
-from rosnav_rl.reward.constants import DEFAULTS, DONE_REASONS
+from rosnav_rl.observations import DONE_REASONS
+from rosnav_rl.reward.constants import DEFAULTS
 
 
 # =====================================================================

@@ -42,8 +42,7 @@ observations/
 │   ├── factory.py           # ObservationFactory – YAML → data-source instances
 │   └── resolver.py          # DependencyResolver – topological ordering
 ├── utils/                   # Helpers
-│   ├── constants.py         # Shared constants
-│   ├── static.py            # Static utility functions
+│   ├── static.py            # DONE_REASONS, IsDone
 │   ├── types.py             # NumPy type aliases (Pose2D, LidarRanges, …)
 │   ├── pose.py              # Pose conversion utilities
 │   └── semantic.py          # Relative-position / velocity helpers

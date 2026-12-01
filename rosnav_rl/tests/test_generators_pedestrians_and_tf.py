@@ -16,7 +16,8 @@ from rosnav_rl.observations.data_sources.generators import (
     ArenaPedestrianRelativeLocationGenerator,
     ArenaPedestrianRelativeVelGenerator,
     ArenaPedestrianStateGenerator,
-    EndEffectorPoseTFGenerator,
+    GraspStateGenerator,
+    ObjectPoseTFGenerator,
     PedestrianDistanceGenerator,
     PedestrianLocationGenerator,
     PedestrianRelativeVelGenerator,
@@ -25,6 +26,7 @@ from rosnav_rl.observations.data_sources.generators import (
     RobotPoseTFGenerator,
 )
 from rosnav_rl.observations.utils.pose import Pose2DType
+from rosnav_rl.observations.utils.types import ContactData, GraspState
 
 PARAMS = AgentParameters()
 
@@ -346,13 +348,13 @@ def pose3d_transform(parent, child, x, y, z):
     return stamped
 
 
-def test_end_effector_generator_requires_a_source_frame(node):
+def test_object_pose_generator_requires_a_source_frame(node):
     with pytest.raises(ValueError, match="non-empty source_frame"):
-        EndEffectorPoseTFGenerator(name="end_effector_pose", node=node)
+        ObjectPoseTFGenerator(name="end_effector_pose", node=node)
 
 
-def test_end_effector_generator_reads_its_own_robots_tip_frame(node):
-    gen = EndEffectorPoseTFGenerator(
+def test_object_pose_generator_reads_the_transform_inside_its_target_frame(node):
+    gen = ObjectPoseTFGenerator(
         name="end_effector_pose", node=node, source_frame="env_1/ur5/tool0", target_frame="env_1/ur5/base_link"
     )
     gen._tf_buffer.set_transform(pose3d_transform("env_0/ur5/base_link", "env_0/ur5/tool0", 9.0, 9.0, 9.0), "test")
@@ -363,8 +365,8 @@ def test_end_effector_generator_reads_its_own_robots_tip_frame(node):
     np.testing.assert_allclose(pose, [0.4, -0.1, 0.6, 0.0, 0.0, 0.0, 1.0], atol=1e-6)
 
 
-def test_end_effector_generator_holds_its_pose_and_warns_once_while_the_frame_is_missing(node, capfd):
-    gen = EndEffectorPoseTFGenerator(
+def test_object_pose_generator_holds_its_pose_and_warns_once_while_the_frame_is_missing(node, capfd):
+    gen = ObjectPoseTFGenerator(
         name="end_effector_pose", node=node, source_frame="env_1/ur5/tool0", target_frame="env_1/ur5/base_link"
     )
     gen._tf_buffer.set_transform(pose3d_transform("env_0/ur5/base_link", "env_0/ur5/tool0", 9.0, 9.0, 9.0), "test")
@@ -375,3 +377,10 @@ def test_end_effector_generator_holds_its_pose_and_warns_once_while_the_frame_is
     np.testing.assert_allclose(first, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0])
     np.testing.assert_allclose(second, first)
     assert capfd.readouterr().err.count("Waiting for transform from 'env_1/ur5/tool0'") == 1
+
+
+def test_grasp_state_is_empty_when_the_first_transform_lookup_fails(node):
+    gen = GraspStateGenerator(name="grasp_state", node=node, left_frame="left_tip", right_frame="right_tip")
+    contacts = {"left_fingertip_contact": ContactData(), "right_fingertip_contact": ContactData()}
+
+    assert gen.get_observation(contacts) == GraspState()
