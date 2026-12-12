@@ -5,6 +5,7 @@ import gymnasium as gym
 import numpy as np
 import torch as th
 from sb3_contrib.common.recurrent.policies import RecurrentActorCriticPolicy
+from stable_baselines3.common.policies import ActorCriticPolicy
 from stable_baselines3.common.utils import obs_as_tensor
 from stable_baselines3.common.vec_env import (
     VecEnv,
@@ -177,6 +178,15 @@ class StableBaselinesEnv:
     @property
     def env(self) -> VecEnv:
         return self._env
+
+
+def _compile_features_extractors(policy: ActorCriticPolicy) -> None:
+    """Compiles the forward of every distinct features extractor of the policy in place."""
+    extractors = {
+        id(m): m for m in (policy.features_extractor, policy.pi_features_extractor, policy.vf_features_extractor)
+    }
+    for extractor in extractors.values():
+        extractor.forward = th.compile(extractor.forward)
 
 
 class StableBaselinesModel(RL_Model[_SupportedStableBaselinesModels, "sb3_cfg.SBAlgorithmCfg"]):
@@ -402,6 +412,11 @@ class StableBaselinesModel(RL_Model[_SupportedStableBaselinesModels, "sb3_cfg.SB
         Returns:
             bool: True if training completes successfully, False if interrupted by the user.
         """
+        from rosnav_rl.model.stable_baselines3.cfg.base import OnPolicyParameters
+
+        parameters = self.algorithm_cfg.parameters
+        if isinstance(parameters, OnPolicyParameters) and parameters.compile_features_extractor:
+            _compile_features_extractors(cast("ActorCriticPolicy", self.model.policy))
         try:
             self.model.learn(*args, **kwargs)
         except KeyboardInterrupt:

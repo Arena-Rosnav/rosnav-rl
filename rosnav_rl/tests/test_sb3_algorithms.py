@@ -19,7 +19,9 @@ from __future__ import annotations
 
 from typing import Type
 
+import numpy as np
 import pytest
+import torch as th
 import torch.nn as nn
 from stable_baselines3 import A2C, PPO, SAC, TD3
 from stable_baselines3.common.base_class import BaseAlgorithm
@@ -342,6 +344,43 @@ class TestSB3AgentCreation:
         agent.initialize_model(mock_env)
 
         assert agent.model._model is not None, f"SB3 model was not created for algorithm {arch_name}"
+
+    def test_compiled_features_extractor_matches_the_eager_policy(self, agent_state):
+        """compile_features_extractor compiles the extractor once training starts and keeps the policy outputs of the same weights."""
+        models = []
+        for compiled in (False, True):
+            algo_cfg = PPO_Cfg(
+                architecture_name="AGENT_1",
+                parameters=PPO_Algorithm_Cfg(
+                    total_batch_size=64, batch_size=64, device="cpu", compile_features_extractor=compiled
+                ),
+            )
+            agent = RL_Agent(
+                agent_state.model_copy(
+                    update={"name": f"test_compile_{compiled}", "framework": StableBaselinesCfg(algorithm=algo_cfg)}
+                )
+            )
+            env = make_mock_env(
+                ns="", space_manager=agent.space_manager, stack_size=agent.model._policy_description.stack_size
+            )
+            agent.initialize_model(env)
+            assert "forward" not in vars(agent.model._model.policy.features_extractor)
+            agent.train(total_timesteps=0)
+            models.append(agent.model._model)
+        eager, compiled = models
+        compiled.policy.load_state_dict(eager.policy.state_dict())
+        assert "forward" in vars(compiled.policy.features_extractor)
+        assert "forward" not in vars(eager.policy.features_extractor)
+        obs = {
+            key: th.as_tensor(np.stack([space.sample() for _ in range(8)]))
+            for key, space in eager.observation_space.spaces.items()
+        }
+        actions = th.as_tensor(np.stack([eager.action_space.sample() for _ in range(8)]))
+        with th.no_grad():
+            for want, got in zip(
+                eager.policy.evaluate_actions(obs, actions), compiled.policy.evaluate_actions(obs, actions), strict=True
+            ):
+                assert th.allclose(got, want, rtol=1e-4, atol=1e-5)
 
 
 # ── Dict-parsing / auto-discovery tests ──────────────────────────────────────
