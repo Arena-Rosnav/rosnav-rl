@@ -374,15 +374,21 @@ class ObservationManager:
             _synchronized_callback,
         )
 
-    def wait_for_stamp(self, stamp: Time, timeout: float | None) -> bool:
-        """Blocks until every up-to-date collector holds a message stamped at or after `stamp`, False on timeout."""
+    def update_counts(self) -> dict[str, int]:
+        """Update count of every collector by name."""
+        return {collector.name: collector.update_count for collector in self._collectors.values()}
+
+    def wait_for_stamp(self, stamp: Time, timeout: float | None, since: dict[str, int] | None = None) -> bool:
+        """Blocks until every up-to-date collector holds a message stamped at or after `stamp` and updated past `since`, False on timeout."""
         deadline = None if timeout is None else time.monotonic() + timeout
         pending = [collector for collector in self._collectors.values() if collector.up_to_date_required]
         while True:
             pending = [
                 collector
                 for collector in pending
-                if collector.latest_msg is None or Time.from_msg(collector.latest_msg.header.stamp) < stamp
+                if collector.latest_msg is None
+                or Time.from_msg(collector.latest_msg.header.stamp) < stamp
+                or (since is not None and collector.update_count <= since.get(collector.name, 0))
             ]
             if not pending:
                 return True

@@ -100,3 +100,20 @@ def test_a_reached_stamp_already_carries_its_scan(pipeline):
     updater.join()
 
     assert len(observed) == len(reset.ranges)
+
+
+def test_a_scan_stamped_at_the_start_counts_only_when_received_after_the_reset(pipeline):
+    manager, publisher = pipeline
+    start = Time.from_msg(builtin_interfaces.msg.Time(sec=RECORDED["start_time"][0], nanosec=RECORDED["start_time"][1]))
+    terminal, reset = _scan(RECORDED["terminal"]), _scan(RECORDED["reset"])
+    terminal.header.stamp = reset.header.stamp = start.to_msg()
+
+    publisher.publish(terminal)
+    assert manager.wait_for_stamp(start, 30.0)
+    since = manager.update_counts()
+    assert not manager.wait_for_stamp(start, 0.3, since)
+
+    publisher.publish(reset)
+    assert manager.wait_for_stamp(start, 30.0, since)
+    observed = np.asarray(manager.get_observations()["front_laser"])
+    assert observed.min() == pytest.approx(np.nanmin(RECORDED["reset"]["ranges"]))
