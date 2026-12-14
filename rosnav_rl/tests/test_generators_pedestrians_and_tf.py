@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 import rclpy
-from arena_people_msgs.msg import Pedestrian, Pedestrians
+from arena_people_msgs.msg import Pedestrian, PedestrianFrame
 from geometry_msgs.msg import Point, Pose, TransformStamped, Twist, Vector3
 from people_msgs.msg import People, Person
 from rclpy.node import Node
@@ -52,6 +52,16 @@ def arena_ped(ped_id, x=0.0, y=0.0, vx=0.0, vy=0.0, state=0):
         pose=Pose(position=Point(x=x, y=y)),
         twist=Twist(linear=Vector3(x=vx, y=vy)),
         animation_state=state,
+    )
+
+
+def arena_crowd(*peds):
+    return PedestrianFrame(
+        id=[ped.id for ped in peds],
+        name=[ped.name for ped in peds],
+        position=[v for ped in peds for v in (ped.pose.position.x, ped.pose.position.y, ped.pose.position.z)],
+        linear=[v for ped in peds for v in (ped.twist.linear.x, ped.twist.linear.y, ped.twist.linear.z)],
+        animation_state=[ped.animation_state for ped in peds],
     )
 
 
@@ -195,8 +205,8 @@ def test_social_states_reset_on_an_empty_crowd():
 def test_arena_relative_locations_rotate_into_the_robot_frame():
     gen = ArenaPedestrianRelativeLocationGenerator(name="arena_pedestrian_relative_locations")
 
-    first = gen._generate(robot(1.0, 0.0, np.pi / 2), Pedestrians(pedestrians=[arena_ped(0, 1.0, 2.0)]), PARAMS).copy()
-    crowd = Pedestrians(pedestrians=[arena_ped(0, 3.0, 0.0), arena_ped(1, 0.0, -2.0)])
+    first = gen._generate(robot(1.0, 0.0, np.pi / 2), arena_crowd(arena_ped(0, 1.0, 2.0)), PARAMS).copy()
+    crowd = arena_crowd(arena_ped(0, 3.0, 0.0), arena_ped(1, 0.0, -2.0))
     second = gen._generate(robot(0.0, 0.0, 0.0), crowd, PARAMS).copy()
     buffer = gen._pose_buffer
     turned = gen._generate(robot(0.0, 0.0, np.pi), crowd, PARAMS)
@@ -210,9 +220,9 @@ def test_arena_relative_locations_rotate_into_the_robot_frame():
 def test_arena_world_locations_follow_the_crowd():
     gen = ArenaPedestrianLocationGenerator(name="arena_pedestrian_locations")
 
-    first = gen._generate(Pedestrians(pedestrians=[arena_ped(0, 1.5, -2.5)]), PARAMS).copy()
-    second = gen._generate(Pedestrians(pedestrians=[arena_ped(0, 1.0, 1.0), arena_ped(1, 2.0, 3.0)]), PARAMS)
-    third = gen._generate(Pedestrians(pedestrians=[arena_ped(0, 4.0, 4.0), arena_ped(1, 5.0, 6.0)]), PARAMS)
+    first = gen._generate(arena_crowd(arena_ped(0, 1.5, -2.5)), PARAMS).copy()
+    second = gen._generate(arena_crowd(arena_ped(0, 1.0, 1.0), arena_ped(1, 2.0, 3.0)), PARAMS)
+    third = gen._generate(arena_crowd(arena_ped(0, 4.0, 4.0), arena_ped(1, 5.0, 6.0)), PARAMS)
 
     np.testing.assert_allclose(first, [[1.5, -2.5]])
     assert second is third
@@ -221,7 +231,7 @@ def test_arena_world_locations_follow_the_crowd():
 
 def test_arena_relative_velocities_rotate_with_robot_heading():
     gen = ArenaPedestrianRelativeVelGenerator(name="arena_pedestrian_relative_velocities")
-    crowd = Pedestrians(pedestrians=[arena_ped(0, vx=1.0), arena_ped(1, vy=-0.5)])
+    crowd = arena_crowd(arena_ped(0, vx=1.0), arena_ped(1, vy=-0.5))
 
     np.testing.assert_allclose(
         gen._generate(robot(0.0, 0.0, np.pi / 2), crowd, PARAMS), [[0.0, -1.0], [-0.5, 0.0]], atol=1e-6
@@ -233,7 +243,7 @@ def test_arena_relative_velocities_rotate_with_robot_heading():
 
 def test_arena_distances_keep_the_nearest_entry_per_id():
     gen = ArenaPedestrianDistanceGenerator(name="arena_pedestrian_distances")
-    crowd = Pedestrians(pedestrians=[arena_ped(4), arena_ped(4), arena_ped(9), arena_ped(4)])
+    crowd = arena_crowd(arena_ped(4), arena_ped(4), arena_ped(9), arena_ped(4))
 
     result = gen._generate(np.array([[3.0, 4.0], [0.0, 2.0], [1.0, 0.0], [0.0, 3.0]]), crowd, PARAMS)
 
@@ -243,18 +253,18 @@ def test_arena_distances_keep_the_nearest_entry_per_id():
 def test_arena_distances_are_empty_without_locations():
     gen = ArenaPedestrianDistanceGenerator(name="arena_pedestrian_distances")
 
-    assert gen._generate(np.array([]), Pedestrians(pedestrians=[arena_ped(1)]), PARAMS) == {}
+    assert gen._generate(np.array([]), arena_crowd(arena_ped(1)), PARAMS) == {}
 
 
 def test_arena_animation_states_follow_each_message():
     gen = ArenaPedestrianStateGenerator(name="arena_pedestrian_states")
 
-    first = gen._generate(Pedestrians(pedestrians=[arena_ped(0, state=Pedestrian.WALKING)]), PARAMS).copy()
+    first = gen._generate(arena_crowd(arena_ped(0, state=Pedestrian.WALKING)), PARAMS).copy()
     second = gen._generate(
-        Pedestrians(pedestrians=[arena_ped(0, state=Pedestrian.PANIC), arena_ped(1, state=Pedestrian.IDLE)]), PARAMS
+        arena_crowd(arena_ped(0, state=Pedestrian.PANIC), arena_ped(1, state=Pedestrian.IDLE)), PARAMS
     ).copy()
     third = gen._generate(
-        Pedestrians(pedestrians=[arena_ped(0, state=Pedestrian.RUNNING), arena_ped(1, state=Pedestrian.CURIOUS)]),
+        arena_crowd(arena_ped(0, state=Pedestrian.RUNNING), arena_ped(1, state=Pedestrian.CURIOUS)),
         PARAMS,
     )
 
@@ -273,7 +283,7 @@ def test_arena_animation_states_follow_each_message():
         (ArenaPedestrianStateGenerator, ()),
     ],
 )
-@pytest.mark.parametrize("crowd", [None, Pedestrians(pedestrians=[])])
+@pytest.mark.parametrize("crowd", [None, arena_crowd()])
 def test_arena_generators_are_empty_without_pedestrians(generator, args, crowd):
     assert generator(name="arena")._generate(*args, crowd, PARAMS).shape == (0,)
 

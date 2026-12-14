@@ -923,8 +923,13 @@ class PedestrianSocialStateGenerator(Generator[PedestrianSocialStates]):
 # =============================================================================
 # ARENA PEDESTRIAN GENERATORS
 # =============================================================================
-# These generators process arena_people_msgs/Pedestrians messages which include
+# These generators process arena_people_msgs/PedestrianFrame messages which include
 # header, full pose/twist data, and animation states.
+
+
+def _planar(rows: Sequence[float]) -> np.ndarray:
+    """x and y of a flat N x 3 message array."""
+    return np.frombuffer(rows, dtype=np.float64).reshape(-1, 3)[:, :2]
 
 
 class ArenaPedestrianRelativeLocationGenerator(Generator[PedestrianRelativeLocations]):
@@ -936,7 +941,7 @@ class ArenaPedestrianRelativeLocationGenerator(Generator[PedestrianRelativeLocat
     Technical Specifications:
     - Input: Robot pose, Arena pedestrian detections (with full pose data)
     - Output: Pedestrian positions in robot-centric frame
-    - Handles arena_people_msgs/Pedestrians message type
+    - Handles arena_people_msgs/PedestrianFrame message type
 
     Output Format: np.ndarray of shape (N, 2) [x, y] for N pedestrians
 
@@ -957,7 +962,7 @@ class ArenaPedestrianRelativeLocationGenerator(Generator[PedestrianRelativeLocat
     def _generate(
         self,
         robot_pose: Pose2D,
-        arena_people_data: arena_people_msgs.Pedestrians,
+        arena_people_data: arena_people_msgs.PedestrianFrame,
         simulation_state_container: AgentParameters,
         **kwargs: Any,
     ) -> PedestrianRelativeLocations:
@@ -965,26 +970,24 @@ class ArenaPedestrianRelativeLocationGenerator(Generator[PedestrianRelativeLocat
 
         Args:
             robot_pose (Pose2D): Robot pose in map frame [x, y, theta]
-            arena_people_data (arena_people_msgs.Pedestrians): Arena pedestrian detections
+            arena_people_data (arena_people_msgs.PedestrianFrame): Arena pedestrian detections
             simulation_state_container (AgentParameters): Simulation state (unused)
             **kwargs: Additional keyword arguments (unused)
 
         Returns:
             PedestrianRelativeLocations: np.ndarray of shape (N, 2) [x, y] in robot frame
         """
-        if not arena_people_data or not arena_people_data.pedestrians:
+        if not arena_people_data or not arena_people_data.id:
             return np.array([], dtype=np.float32)
 
-        num_peds = len(arena_people_data.pedestrians)
+        num_peds = len(arena_people_data.id)
         if self._pose_buffer is None or self._last_num_peds != num_peds:
             self._pose_buffer = np.ones((num_peds, 3), dtype=np.float32)
             self._result_buffer = np.empty((num_peds, 2), dtype=np.float32)
             self._last_num_peds = num_peds
 
         # Extract positions directly into buffer using vectorized operations
-        for i, p in enumerate(arena_people_data.pedestrians):
-            self._pose_buffer[i, 0] = p.pose.position.x
-            self._pose_buffer[i, 1] = p.pose.position.y
+        self._pose_buffer[:, :2] = _planar(arena_people_data.position)
 
         return get_relative_pos_to_robot(
             robot_pose=robot_pose,
@@ -1019,32 +1022,30 @@ class ArenaPedestrianLocationGenerator(Generator[PedestrianWorldLocations]):
 
     def _generate(
         self,
-        arena_people_data: arena_people_msgs.Pedestrians,
+        arena_people_data: arena_people_msgs.PedestrianFrame,
         simulation_state_container: AgentParameters,
         **kwargs: Any,
     ) -> PedestrianWorldLocations:
         """Generates world locations of Arena pedestrians.
 
         Args:
-            arena_people_data (arena_people_msgs.Pedestrians): Arena pedestrian detections
+            arena_people_data (arena_people_msgs.PedestrianFrame): Arena pedestrian detections
             simulation_state_container (AgentParameters): Simulation state (unused)
             **kwargs: Additional keyword arguments (unused)
 
         Returns:
             PedestrianWorldLocations: np.ndarray of shape (N, 2) [x, y] in world frame
         """
-        if not arena_people_data or not arena_people_data.pedestrians:
+        if not arena_people_data or not arena_people_data.id:
             return np.array([], dtype=np.float32)
 
-        num_peds = len(arena_people_data.pedestrians)
+        num_peds = len(arena_people_data.id)
         if self._location_buffer is None or self._last_num_peds != num_peds:
             self._location_buffer = np.empty((num_peds, 2), dtype=np.float32)
             self._last_num_peds = num_peds
 
         # Direct buffer updates - more cache-friendly
-        for i, p in enumerate(arena_people_data.pedestrians):
-            self._location_buffer[i, 0] = p.pose.position.x
-            self._location_buffer[i, 1] = p.pose.position.y
+        self._location_buffer[:] = _planar(arena_people_data.position)
 
         return self._location_buffer
 
@@ -1077,7 +1078,7 @@ class ArenaPedestrianRelativeVelGenerator(Generator[PedestrianRelativeVelocities
     def _generate(
         self,
         robot_pose: Pose2D,
-        arena_people_data: arena_people_msgs.Pedestrians,
+        arena_people_data: arena_people_msgs.PedestrianFrame,
         simulation_state_container: AgentParameters,
         **kwargs: Any,
     ) -> PedestrianRelativeVelocities:
@@ -1085,25 +1086,23 @@ class ArenaPedestrianRelativeVelGenerator(Generator[PedestrianRelativeVelocities
 
         Args:
             robot_pose (Pose2D): Robot pose in map frame [x, y, theta]
-            arena_people_data (arena_people_msgs.Pedestrians): Arena pedestrian detections
+            arena_people_data (arena_people_msgs.PedestrianFrame): Arena pedestrian detections
             simulation_state_container (AgentParameters): Simulation state (unused)
             **kwargs: Additional keyword arguments (unused)
 
         Returns:
             PedestrianRelativeVelocities: np.ndarray of shape (N, 2) [vx, vy] in robot frame
         """
-        if not arena_people_data or not arena_people_data.pedestrians:
+        if not arena_people_data or not arena_people_data.id:
             return np.array([], dtype=np.float32)
 
-        num_peds = len(arena_people_data.pedestrians)
+        num_peds = len(arena_people_data.id)
         if self._vel_buffer is None or self._last_num_peds != num_peds:
             self._vel_buffer = np.empty((num_peds, 2), dtype=np.float32)
             self._last_num_peds = num_peds
 
         # Direct velocity extraction into buffer
-        for i, p in enumerate(arena_people_data.pedestrians):
-            self._vel_buffer[i, 0] = p.twist.linear.x
-            self._vel_buffer[i, 1] = p.twist.linear.y
+        self._vel_buffer[:] = _planar(arena_people_data.linear)
 
         return get_relative_vel_to_robot(
             robot_pose=robot_pose,
@@ -1133,7 +1132,7 @@ class ArenaPedestrianDistanceGenerator(Generator[PedestrianDistances]):
     def _generate(
         self,
         arena_pedestrian_relative_locations: PedestrianRelativeLocations,
-        arena_people_data: arena_people_msgs.Pedestrians,
+        arena_people_data: arena_people_msgs.PedestrianFrame,
         simulation_state_container: AgentParameters,
         **kwargs: Any,
     ) -> PedestrianDistances:
@@ -1148,7 +1147,7 @@ class ArenaPedestrianDistanceGenerator(Generator[PedestrianDistances]):
         Returns:
             PedestrianDistances: Dict mapping pedestrian ID to distance
         """
-        if not arena_people_data or not arena_people_data.pedestrians or len(arena_pedestrian_relative_locations) == 0:
+        if not arena_people_data or not arena_people_data.id or len(arena_pedestrian_relative_locations) == 0:
             return {}
 
         # Vectorized distance computation (much faster)
@@ -1156,9 +1155,8 @@ class ArenaPedestrianDistanceGenerator(Generator[PedestrianDistances]):
 
         # Build result dict efficiently
         result = {}
-        for i, ped in enumerate(arena_people_data.pedestrians):
+        for i, ped_id in enumerate(arena_people_data.id):
             dist = distances_array[i]
-            ped_id = ped.id
             if ped_id not in result or dist < result[ped_id]:
                 result[ped_id] = float(dist)
 
@@ -1191,7 +1189,7 @@ class ArenaPedestrianStateGenerator(Generator[ArenaPedestrianStates]):
 
     def _generate(
         self,
-        arena_people_data: arena_people_msgs.Pedestrians,
+        arena_people_data: arena_people_msgs.PedestrianFrame,
         simulation_state_container: AgentParameters,
         **kwargs: Any,
     ) -> ArenaPedestrianStates:
@@ -1205,17 +1203,16 @@ class ArenaPedestrianStateGenerator(Generator[ArenaPedestrianStates]):
         Returns:
             ArenaPedestrianStates: np.ndarray of animation state codes
         """
-        if not arena_people_data or not arena_people_data.pedestrians:
+        if not arena_people_data or not arena_people_data.id:
             return np.array([], dtype=np.uint8)
 
-        num_peds = len(arena_people_data.pedestrians)
+        num_peds = len(arena_people_data.id)
         if self._animation_states_buffer is None or self._last_num_peds != num_peds:
             self._animation_states_buffer = np.empty(num_peds, dtype=np.uint8)
             self._last_num_peds = num_peds
 
         # Direct buffer population - avoids intermediate list
-        for i, p in enumerate(arena_people_data.pedestrians):
-            self._animation_states_buffer[i] = p.animation_state
+        self._animation_states_buffer[:] = np.frombuffer(arena_people_data.animation_state, dtype=np.uint8)
 
         return self._animation_states_buffer
 
@@ -1381,13 +1378,13 @@ class ArenaPedestrianTypeGenerator(Generator[PedestrianTypeArray]):
 
     def _generate(
         self,
-        arena_people_data: arena_people_msgs.Pedestrians,
+        arena_people_data: arena_people_msgs.PedestrianFrame,
         simulation_state_container: AgentParameters,
         **kwargs: Any,
     ) -> PedestrianTypeArray:
         if not arena_people_data:
             return np.array([], dtype=np.int32)
-        return np.zeros(len(arena_people_data.pedestrians), dtype=np.int32)
+        return np.zeros(len(arena_people_data.id), dtype=np.int32)
 
 
 class ArenaPedestrianTypeDistanceGenerator(Generator[PedestrianTypeMinDistances]):

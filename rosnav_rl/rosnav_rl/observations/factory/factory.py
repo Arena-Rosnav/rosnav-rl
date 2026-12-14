@@ -257,7 +257,7 @@ def set_grasp_frames(config: dict[str, Any], robot_frame: str, target_frame: str
 def set_pedestrians_topic(config: dict[str, Any], robot_ns: str) -> None:
     """Point every Arena pedestrian collector in *config* at the arena_peds topic of the env that owns *robot_ns*."""
     for ds in config.get("datasources", {}).values():
-        if ds.get("type") in ("arena_people_msgs/Pedestrians", "ArenaPedestrianCollector"):
+        if ds.get("type") in ("arena_people_msgs/PedestrianFrame", "ArenaPedestrianCollector"):
             ds.setdefault("params", {})["topic"] = posixpath.join(
                 posixpath.dirname(posixpath.dirname(robot_ns)), "arena_peds"
             )

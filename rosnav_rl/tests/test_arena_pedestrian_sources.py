@@ -6,7 +6,7 @@ import importlib.resources
 
 import numpy as np
 from rosnav_rl.utils.yaml_io import loads_yaml
-from arena_people_msgs.msg import Pedestrian, Pedestrians
+from arena_people_msgs.msg import PedestrianFrame
 
 from rosnav_rl.cfg.action_spaces import DifferentialDriveActionSpace
 from rosnav_rl.cfg.agent import AgentConfig
@@ -21,8 +21,8 @@ from rosnav_rl.rl_agent import RL_Agent
 from rosnav_rl.spaces.observation_space.spaces import environment
 
 
-def _pedestrians(count: int) -> Pedestrians:
-    return Pedestrians(pedestrians=[Pedestrian(name=f"ped_{i}", id=i) for i in range(count)])
+def _pedestrians(count: int) -> PedestrianFrame:
+    return PedestrianFrame(name=[f"ped_{i}" for i in range(count)], id=range(count))
 
 
 def test_every_arena_pedestrian_is_type_zero():
@@ -58,7 +58,10 @@ def test_type_distance_is_empty_without_pedestrians():
 def test_pedestrians_topic_is_rebased_onto_the_env_namespace():
     config = {
         "datasources": {
-            "arena_pedestrian_detections": {"type": "arena_people_msgs/Pedestrians", "params": {"topic": "arena_peds"}},
+            "arena_pedestrian_detections": {
+                "type": "arena_people_msgs/PedestrianFrame",
+                "params": {"topic": "arena_peds"},
+            },
             "front_laser": {"type": "sensor_msgs/LaserScan", "params": {"topic": "lidar"}},
         }
     }

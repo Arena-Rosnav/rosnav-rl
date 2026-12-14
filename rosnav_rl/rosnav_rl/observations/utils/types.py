@@ -211,12 +211,12 @@ PedestrianDetections = Annotated[
 ]
 
 ArenaPedestrianDetections = Annotated[
-    arena_people_msgs.Pedestrians,
+    arena_people_msgs.PedestrianFrame,
     DataSpec(
         description="Arena pedestrians with full state information (pose, twist, animation state)",
         source="Arena pedestrian simulator/tracker",
         constraints="Global coordinate frame with header",
-        example="Pedestrians(header=..., pedestrians=[Pedestrian(id=1, name='ped_1', pose=..., twist=..., animation_state=1)])",
+        example="PedestrianFrame(header=..., id=[1], name=['ped_1'], position=[1.0, 2.0, 0.0], linear=[0.5, 0.0, 0.0], animation_state=[1])",
     ),
 ]
 

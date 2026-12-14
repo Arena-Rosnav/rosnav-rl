@@ -98,7 +98,7 @@ datasources:
 
   # Arena pedestrian detection (arena_people_msgs)
   arena_pedestrian_detections:
-    type: arena_people_msgs/Pedestrians  # → ArenaPedestrianDetections
+    type: arena_people_msgs/PedestrianFrame  # → ArenaPedestrianDetections
     params:
       topic: "arena_peds"              # Rebased onto the env namespace at load
       up_to_date_required: false
@@ -219,7 +219,7 @@ datasources:
   # ---------------------------------------------------------------------------
   # ARENA PEDESTRIAN ANALYSIS GENERATORS - Arena-specific pedestrian features
   # ---------------------------------------------------------------------------
-  # These generators process arena_people_msgs/Pedestrians data with full pose,
+  # These generators process arena_people_msgs/PedestrianFrame data with full pose,
   # twist, and animation state information from the Arena simulator.
   
   # Arena pedestrian position processing
