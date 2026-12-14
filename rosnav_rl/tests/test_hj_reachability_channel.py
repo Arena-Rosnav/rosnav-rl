@@ -15,6 +15,7 @@ from rosnav_rl.cfg.parameters import AgentParameters
 from rosnav_rl.model.stable_baselines3.cfg import PPO_Cfg, StableBaselinesCfg
 from rosnav_rl.model.stable_baselines3.cfg.ppo import PPO_Algorithm_Cfg
 from rosnav_rl.observations.data_sources.generators import CrowdReachabilityTubeGenerator, PedestrianTubeValueGenerator
+from rosnav_rl.observations.factory.factory import without_unsolved_tube
 from rosnav_rl.observations.utils.reachability_tube import ReachabilityTube
 from rosnav_rl.rl_agent import RL_Agent
 from rosnav_rl.spaces.observation_space.spaces.environment import CrowdReachabilityTubeSpace
@@ -145,6 +146,25 @@ def test_bundled_observations_provide_what_the_hj_agent_requires():
     assert required <= provided
     assert config["datasources"]["pedestrian_tube_values"]["type"] == "PedestrianTubeValueGenerator"
     assert config["datasources"]["crowd_tube"]["type"] == "CrowdReachabilityTubeGenerator"
+
+
+def _bundled_observations() -> dict:
+    return yaml.safe_load((importlib.resources.files("rosnav_rl") / "observations" / "observations.yaml").read_text())
+
+
+def test_tube_sources_stay_for_a_bound_with_a_bundled_table():
+    config = _bundled_observations()
+
+    assert without_unsolved_tube(config, PARAMS) == config
+
+
+def test_only_the_tube_sources_go_for_a_bound_without_a_bundled_table():
+    config = _bundled_observations()
+
+    kept = without_unsolved_tube(config, AgentParameters(max_linear_vel=2.0, max_angular_vel=4.0))
+
+    assert set(config["datasources"]) - set(kept["datasources"]) == {"pedestrian_tube_values", "crowd_tube"}
+    assert {**kept, "datasources": config["datasources"]} == config
 
 
 def test_hj_agent_head_reads_the_tube_scalars_next_to_the_robot_state():

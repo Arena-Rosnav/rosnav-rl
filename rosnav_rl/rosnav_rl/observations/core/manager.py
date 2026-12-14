@@ -320,8 +320,12 @@ class ObservationManager:
             - Synchronization uses message_filters.ApproximateTimeSynchronizer
             - For synchronized collectors, set 'up_to_date_required: true' in config
         """
+        from ..factory.factory import without_unsolved_tube  # noqa: PLC0415
+
         ObservationFactory = _import_observation_factory()
         factory = ObservationFactory()
+        if simulation_state_container is not None:
+            config = without_unsolved_tube(config, simulation_state_container)
 
         # Create data sources with common kwargs
         common_kwargs = {
