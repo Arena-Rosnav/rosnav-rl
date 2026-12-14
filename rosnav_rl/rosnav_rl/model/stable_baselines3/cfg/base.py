@@ -77,6 +77,7 @@ class OnPolicyParameters(SBAlgorithmParameters, ABC):
         max_grad_norm: Maximum gradient norm for clipping.
         use_sde: Use State-Dependent Exploration.
         sde_sample_freq: How often to resample the SDE noise matrix (-1 = once per rollout).
+        compile_features_extractor: Run the features extractor through torch.compile while training.
     """
 
     total_batch_size: int = 2048
@@ -88,6 +89,7 @@ class OnPolicyParameters(SBAlgorithmParameters, ABC):
     max_grad_norm: float = 0.5
     use_sde: bool = False
     sde_sample_freq: int = -1
+    compile_features_extractor: bool = False
 
 
 # ---------------------------------------------------------------------------
