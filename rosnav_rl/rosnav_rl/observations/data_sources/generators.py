@@ -929,7 +929,7 @@ class PedestrianSocialStateGenerator(Generator[PedestrianSocialStates]):
 
 def _planar(rows: Sequence[float]) -> np.ndarray:
     """x and y of a flat N x 3 message array."""
-    return np.frombuffer(rows, dtype=np.float64).reshape(-1, 3)[:, :2]
+    return np.asarray(rows, dtype=np.float64).reshape(-1, 3)[:, :2]
 
 
 class ArenaPedestrianRelativeLocationGenerator(Generator[PedestrianRelativeLocations]):
