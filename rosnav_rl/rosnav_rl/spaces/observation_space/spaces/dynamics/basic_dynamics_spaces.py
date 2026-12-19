@@ -172,11 +172,13 @@ class SubgoalInRobotFrameSpace(BaseObservationSpace):
         """
         return subgoal_in_robot_frame
 
+
 def _joint_vector(joint_states: JointStates, joint_names: list[str], type: str, space_name: str) -> np.ndarray:
     missing = [names for names in joint_names if names not in joint_states]
     if missing:
         raise KeyError(f"{space_name}: joint_states is missing {missing}; got {sorted(joint_states)}")
     return np.array([joint_states[joint_name][type] for joint_name in joint_names], dtype=np.float32)
+
 
 @SpaceFactory.register(auto_name=True, category=SpaceCategory.DYNAMICS)
 class ArmJointPositionSpace(BaseObservationSpace):
@@ -189,14 +191,14 @@ class ArmJointPositionSpace(BaseObservationSpace):
         arm_position_limits: list[tuple[float, float]],
         *args: Any,
         **kwargs: Any,
-        ) -> None:
+    ) -> None:
         self._joint_names = list(arm_joint_names)
         self._limits = np.asarray(arm_position_limits, dtype=np.float32)
         super().__init__(*args, **kwargs)
 
     def get_gym_space(self) -> spaces.Box:
-            limits = np.asarray(self._limits, dtype=np.float32)   # (n, 2)
-            return spaces.Box(low=limits[:, 0], high=limits[:, 1], dtype=np.float32)
+        limits = np.asarray(self._limits, dtype=np.float32)  # (n, 2)
+        return spaces.Box(low=limits[:, 0], high=limits[:, 1], dtype=np.float32)
 
     @BaseObservationSpace.apply_normalization
     def encode_observation(self, joint_states: JointStates, *args: Any, **kwargs: Any) -> np.ndarray:
@@ -214,7 +216,7 @@ class ArmJointVelocitySpace(BaseObservationSpace):
         arm_velocity_limits: list[float],
         *args: Any,
         **kwargs: Any,
-        ) -> None:
+    ) -> None:
         self._joint_names = list(arm_joint_names)
         self._limits = np.asarray(arm_velocity_limits, dtype=np.float32)
         super().__init__(*args, **kwargs)
@@ -225,6 +227,7 @@ class ArmJointVelocitySpace(BaseObservationSpace):
     @BaseObservationSpace.apply_normalization
     def encode_observation(self, joint_states: JointStates, *args: Any, **kwargs: Any) -> np.ndarray:
         return _joint_vector(joint_states, self._joint_names, "velocity", self.name)
+
 
 @SpaceFactory.register(auto_name=True, category=SpaceCategory.DYNAMICS)
 class GripperStateSpace(BaseObservationSpace):
@@ -259,6 +262,7 @@ class GripperStateSpace(BaseObservationSpace):
             ],
             dtype=np.float32,
         )
+
 
 @SpaceFactory.register(auto_name=True, category=SpaceCategory.DYNAMICS)
 class GraspStateSpace(BaseObservationSpace):

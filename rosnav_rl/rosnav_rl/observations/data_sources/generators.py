@@ -1332,6 +1332,7 @@ class GraspPointGenerator(Generator[Pose3D]):
         ).astype(np.float32)
         return self._last_pose
 
+
 class GripperTargetRelativePoseGenerator(Generator[RelativePose3D]):
     """Target pose expressed in the grasp-point frame."""
 

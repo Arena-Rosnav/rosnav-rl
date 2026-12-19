@@ -662,7 +662,6 @@ class EXTRACTOR_10(EXTRACTOR_5):
 
 
 class EXTRACTOR_ARM(RosnavBaseExtractor):
-
     REQUIRED_OBSERVATIONS = [
         ArmJointPositionSpace,
         ArmJointVelocitySpace,
@@ -687,14 +686,9 @@ class EXTRACTOR_ARM(RosnavBaseExtractor):
         self._keys = [obs.name for obs in self.REQUIRED_OBSERVATIONS]
         missing = [key for key in self._keys if key not in observation_space]
         if missing:
-            raise KeyError(
-                f"EXTRACTOR_ARM requires {missing}; available: {sorted(observation_space.spaces)}"
-            )
+            raise KeyError(f"EXTRACTOR_ARM requires {missing}; available: {sorted(observation_space.spaces)}")
 
-        self._obs_sizes = {
-            key: space_shape(observation_space[key])[-1]
-            for key in self._keys
-        }
+        self._obs_sizes = {key: space_shape(observation_space[key])[-1] for key in self._keys}
         self._input_dim = sum(self._obs_sizes.values()) * stack_size
 
         super().__init__(

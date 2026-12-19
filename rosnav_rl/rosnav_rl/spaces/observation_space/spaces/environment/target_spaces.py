@@ -42,6 +42,7 @@ class TargetPositionSpace(BaseObservationSpace):
         scale = np.tanh(distance / self._max_reach) / distance
         return (position * scale).astype(np.float32)
 
+
 @SpaceFactory.register(auto_name=True, category=SpaceCategory.ENVIRONMENT)
 class TargetOrientationSpace(BaseObservationSpace):
     """Target orientation relative to the grasp frame, bounded by pi."""
