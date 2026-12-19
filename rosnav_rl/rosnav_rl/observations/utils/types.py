@@ -706,6 +706,84 @@ def is_untracked_pose(pose: Pose3D) -> bool:
     """True for the zero pose a TF pose generator holds before its frame exists."""
     return bool(np.linalg.norm(pose[:3]) < 1e-6)
 
+@dataclass(frozen=True)
+class PhaseObjectState:
+    key: str
+    name: str
+    link: str = ""
+    frame: str = ""
+
+
+@dataclass(frozen=True)
+class TaskPhaseState:
+    episode: str | None = None
+    phase: int | None = None
+    kind: str | None = None
+    objects: tuple[PhaseObjectState, ...] = ()
+
+TaskPhaseStateSpec = Annotated[
+    TaskPhaseState,
+    DataSpec(
+        description="Active task phase and the objects it addresses",
+        shape="scalar dataclass; objects is a tuple of PhaseObjectState",
+        source="arena_runtime_msgs/TaskPhase collected from <robot_ns>/task_phase",
+        constraints="phase is -1 when no phase is active; objects preserves producer order and keys",
+        example=(
+            "TaskPhaseState("
+            "episode='7', phase=0, kind='grasp', "
+            "objects=(PhaseObjectState(key='object', name='target_cube', "
+            "frame='env_0/target_cube'),))"
+        ),
+    ),
+]
+
+@dataclass(frozen=True)
+class ManipulationTarget:
+    """The object addressed by the robot's active task phase.
+
+    All fields are None when the active phase has no manipulation target.
+    A usable target has both ``target_object_name`` and ``target_object_pose``;
+    the pose is None while its TF frame is not available yet.
+    """
+
+    target_object_name: str | None = None
+    target_object_pose: Pose3D | None = None
+
+    # Optional context
+    target_object_frame: str | None = None
+    target_object_link: str | None = None
+    target_object_key: str | None = None
+    episode: str | None = None
+    phase: int | None = None
+    phase_kind: str | None = None
+
+    @property
+    def has_target(self) -> bool:
+        """Whether both the target identity and its live pose are available."""
+        return (
+            self.target_object_name is not None
+            and self.target_object_pose is not None
+        )
+
+
+ManipulationTargetSpec = Annotated[
+    ManipulationTarget,
+    DataSpec(
+        description="Object addressed by the robot's active task phase, with live pose in the map frame",
+        shape="scalar dataclass; target_object_pose shape (7,)",
+        units="pose: m, m, m, quaternion x, quaternion y, quaternion z, quaternion w",
+        source="<robot_ns>/task_phase plus TF map -> PhaseObject.frame",
+        constraints="all target fields None when no target exists; target_object_pose None while TF is unresolved",
+        example=(
+            "ManipulationTarget("
+            "target_object_name='target_cube', "
+            "target_object_pose=array([1.0, 0.5, 0.8, 0.0, 0.0, 0.0, 1.0], dtype=float32), "
+            "target_object_frame='env_0/target_cube', "
+            "target_object_key='object', episode='7', phase=0, phase_kind='grasp')"
+        ),
+    ),
+]
+
 
 # Export all type annotations for easy importing
 __all__ = [
@@ -765,4 +843,8 @@ __all__ = [
     "ContactDataSpec",
     "GraspState",
     "GraspStateSpec",
+    "PhaseObjectState",
+    "TaskPhaseState",
+    "ManipulationTarget",
+    "ManipulationTargetSpec",
 ]

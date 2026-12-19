@@ -8,6 +8,7 @@ calculations on data from other `DataSource`s.
 from __future__ import annotations
 
 import math
+import threading
 import time
 from collections import defaultdict
 from collections.abc import Sequence
@@ -21,6 +22,7 @@ import rclpy
 import rclpy.duration
 import rclpy.time
 import tf2_ros
+from arena_runtime_msgs.msg import PhaseObject, TaskPhase
 from scipy.spatial.transform import Rotation as R
 from tf_transformations import euler_from_quaternion
 
@@ -49,6 +51,8 @@ from ..utils.types import (
     GoalLocation,
     GraspState,
     LidarRanges,
+    ManipulationTarget,
+    ManipulationTargetSpec,
     PedestrianDetections,
     PedestrianDistances,
     PedestrianRelativeLocations,
@@ -58,6 +62,7 @@ from ..utils.types import (
     PedestrianTypeArray,
     PedestrianTypeMinDistances,
     PedestrianWorldLocations,
+    PhaseObjectState,
     Pose2D,
     Pose3D,
     RelativePose3D,
@@ -65,6 +70,8 @@ from ..utils.types import (
     RobotVelocity,
     SafetyStatus,
     SubgoalLocation,
+    TaskPhaseState,
+    TaskPhaseStateSpec,
     is_untracked_pose,
 )
 from .base import Generator
@@ -1338,8 +1345,10 @@ class GripperTargetRelativePoseGenerator(Generator[RelativePose3D]):
 
     requires = {
         "grasp_point": Pose3D,
-        "target_pose": Pose3D,
+        "manipulation_target": ManipulationTargetSpec,
     }
+
+    NEUTRAL = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0], dtype=np.float32)
 
     def __init__(self, name: str, direction_epsilon: float = 0.05, **kwargs: Any):
         super().__init__(name, **kwargs)
@@ -1349,9 +1358,14 @@ class GripperTargetRelativePoseGenerator(Generator[RelativePose3D]):
     def _generate(
         self,
         grasp_point: Pose3D,
-        target_pose: Pose3D,
+        manipulation_target: ManipulationTarget,
         **kwargs: Any,
     ) -> RelativePose3D:
+        target_pose = None if manipulation_target is None else manipulation_target.target_object_pose
+        if target_pose is None:
+            self._last_direction = None
+            return self.NEUTRAL.copy()
+
         inverse = R.from_quat(grasp_point[3:7]).inv()
 
         delta = target_pose[:3] - grasp_point[:3]
@@ -1379,9 +1393,12 @@ class GraspDistanceAngleGenerator(Generator[DistanceAngleMetrics]):
 
     def _generate(
         self,
-        gripper_target_relative_pose: RelativePose3D,
+        gripper_target_relative_pose: RelativePose3D | None,
         **kwargs: Any,
     ) -> DistanceAngleMetrics:
+        if gripper_target_relative_pose is None:
+            return np.array([0.0, 0.0], dtype=np.float32)
+
         position = gripper_target_relative_pose[:3]
         distance = float(np.linalg.norm(position))
 
@@ -1591,6 +1608,84 @@ class GraspStateGenerator(Generator[GraspState]):
             return GraspState()
         return GraspState(other=tuple(sorted(common)))
 
+class ManipulationTargetGenerator(Generator[ManipulationTarget]):
+    """Active task phase's target object: authored name plus live map-frame pose."""
+
+    requires = {
+        "task_phase": TaskPhaseStateSpec,
+    }
+
+    KEYS = (
+        PhaseObject.KEY_OBJECT,
+        PhaseObject.KEY_FRAME,
+        PhaseObject.KEY_TARGET,
+    )
+
+    def __init__(
+        self,
+        name: str,
+        node: rclpy.Node | None = None,
+        target_frame: str = "map",
+        keys: Sequence[str] | None = None,
+        **kwargs: Any,
+    ):
+        super().__init__(name, **kwargs)
+        if node is None:
+            raise ValueError("ManipulationTargetGenerator requires a ROS 2 node.")
+
+        self._target_frame = target_frame
+        self._keys = tuple(self.KEYS if keys is None else keys)
+        self._tf_buffer = tf2_ros.Buffer(node=node)
+        self._tf_listener = tf2_ros.TransformListener(self._tf_buffer, node)
+
+    def _select(self, task_phase: TaskPhaseState) -> PhaseObjectState | None:
+        if task_phase.phase is None or task_phase.phase < 0:
+            return None
+        by_key = {obj.key: obj for obj in task_phase.objects}
+        return next((by_key[key] for key in self._keys if key in by_key), None)
+
+    def _lookup_pose(self, frame: str) -> Pose3D | None:
+        if not frame:
+            return None
+        try:
+            transform = self._tf_buffer.lookup_transform(
+                self._target_frame,
+                frame,
+                rclpy.time.Time(),
+                timeout=rclpy.duration.Duration(seconds=0.0),
+            )
+        except tf2_ros.TransformException:
+            return None
+
+        p = transform.transform.translation
+        q = transform.transform.rotation
+        return np.array(
+            [p.x, p.y, p.z, q.x, q.y, q.z, q.w],
+            dtype=np.float32,
+        )
+
+    def _generate(
+        self,
+        task_phase: TaskPhaseState,
+        **kwargs: Any,
+    ) -> ManipulationTarget:
+        if task_phase is None:
+            return ManipulationTarget()
+
+        obj = self._select(task_phase)
+        if obj is None or not obj.name:
+            return ManipulationTarget()
+
+        return ManipulationTarget(
+            target_object_name=obj.name,
+            target_object_pose=self._lookup_pose(obj.frame),
+            target_object_frame=obj.frame or None,
+            target_object_link=obj.link or None,
+            target_object_key=obj.key or None,
+            episode=task_phase.episode,
+            phase=task_phase.phase,
+            phase_kind=task_phase.kind,
+        )
 
 class CrowdReachabilityGenerator(Generator[CrowdReachability]):
     """Share of the robot's candidate velocities that lead to contact within `horizon`: largest, second largest, count above one half, union."""
