@@ -3,6 +3,7 @@
 import numpy as np
 import pytest
 from arena_people_msgs.msg import Pedestrian, Pedestrians
+from arena_runtime_msgs.msg import PhaseObject, TaskPhase
 from control_msgs.action import GripperCommand
 from control_msgs.msg import JointTrajectoryControllerState
 from geometry_msgs.msg import Point, Pose, PoseStamped, Quaternion, Twist, Vector3
@@ -24,8 +25,11 @@ from rosnav_rl.observations.data_sources.collectors import (
     PathCollector,
     PeopleCollector,
     PoseStampedCollector,
+    TaskPhaseCollector,
     TwistCollector,
 )
+
+from rosnav_rl.observations.utils.types import PhaseObjectState, TaskPhaseState
 
 
 def yawed_pose(x, y, yaw):
@@ -211,3 +215,29 @@ def test_gripper_state_reads_the_action_feedback_message():
 
     assert collector.message_type is GripperCommand.Impl.FeedbackMessage
     assert collector.get_observation() == {"position": 0.25, "effort": 4.0, "stalled": True, "reached_goal": False}
+
+def test_task_phase_reads_the_active_phase_and_its_addressed_objects():
+    collector = TaskPhaseCollector("task_phase", topic="task_phase")
+
+    collector.update(
+        TaskPhase(
+            episode="7",
+            phase=0,
+            kind="grasp",
+            objects=[PhaseObject(key=PhaseObject.KEY_OBJECT, name="target_cube", frame="env_0/target_cube")],
+        )
+    )
+
+    assert collector.get_observation() == TaskPhaseState(
+        episode="7",
+        phase=0,
+        kind="grasp",
+        objects=(
+            PhaseObjectState(
+                key=PhaseObject.KEY_OBJECT,
+                name="target_cube",
+                link="",
+                frame="env_0/target_cube",
+            ),
+        ),
+    )

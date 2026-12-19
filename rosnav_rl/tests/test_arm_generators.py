@@ -8,8 +8,10 @@ from rosnav_rl.observations.data_sources.generators import (
     GraspDistanceAngleGenerator,
     GripperTargetRelativePoseGenerator,
 )
+from rosnav_rl.observations.utils.types import ManipulationTarget
 
 EPS = 0.05
+TARGET = "cube"
 
 
 def quat_axis(axis: str, angle: float) -> list[float]:
@@ -26,10 +28,18 @@ def pose(xyz, quat=(0.0, 0.0, 0.0, 1.0)) -> np.ndarray:
     return np.array([*xyz, *quat], dtype=np.float32)
 
 
-def relative(gen, grasp_point, target_pose) -> np.ndarray:
-    result = gen.get_observation({"grasp_point": grasp_point, "target_pose": target_pose})
+def target(target_pose=None) -> ManipulationTarget:
+    return ManipulationTarget(target_object_name=TARGET, target_object_pose=target_pose)
+
+
+def relative_with_target(gen, grasp_point, manipulation_target) -> np.ndarray:
+    result = gen.get_observation({"grasp_point": grasp_point, "manipulation_target": manipulation_target})
     assert result is not None
     return np.asarray(result)
+
+
+def relative(gen, grasp_point, target_pose) -> np.ndarray:
+    return relative_with_target(gen, grasp_point, target(target_pose))
 
 
 def metrics(gen, relative_pose) -> np.ndarray:
@@ -143,6 +153,25 @@ def test_without_a_seen_direction_the_target_goes_on_the_tool_axis():
     np.testing.assert_allclose(near[:3], [0.0, 0.0, 0.01], atol=1e-6)
 
 
+def test_missing_target_or_pose_gives_the_neutral_relative_pose():
+    gen = relative_generator()
+    grasp = pose((0.0, 0.0, 0.0))
+
+    np.testing.assert_allclose(relative_with_target(gen, grasp, None), gen.NEUTRAL)
+    np.testing.assert_allclose(relative_with_target(gen, grasp, ManipulationTarget()), gen.NEUTRAL)
+    np.testing.assert_allclose(relative_with_target(gen, grasp, ManipulationTarget(target_object_name=TARGET)), gen.NEUTRAL)
+
+
+def test_missing_target_pose_clears_the_cached_approach_direction():
+    gen = relative_generator(direction_epsilon=EPS)
+    relative(gen, pose((0.0, 0.0, 0.0)), pose((1.0, 0.0, 0.0)))
+
+    relative_with_target(gen, pose((0.0, 0.0, 0.0)), ManipulationTarget(target_object_name=TARGET))
+
+    near = relative(gen, pose((0.0, 0.0, 0.0)), pose((0.01, 0.0, 0.0)))
+    np.testing.assert_allclose(near[:3], [0.0, 0.0, 0.01], atol=1e-6)
+
+
 # ---------------------------------------------------------------------------
 # GraspDistanceAngleGenerator
 # ---------------------------------------------------------------------------
@@ -184,6 +213,13 @@ def test_zero_distance_is_neutral():
         [0.0, 0.0],
         atol=1e-6,
     )
+
+
+def test_missing_relative_pose_is_neutral():
+    result = metric_generator().get_observation({"gripper_target_relative_pose": None})
+
+    assert result is not None
+    np.testing.assert_allclose(result, [0.0, 0.0], atol=1e-6)
 
 
 def test_metrics_stay_neutral_inside_the_epsilon_without_a_seen_direction():
