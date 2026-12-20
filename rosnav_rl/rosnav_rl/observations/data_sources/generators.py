@@ -1606,7 +1606,11 @@ class GraspStateGenerator(Generator[GraspState]):
         return GraspState(other=tuple(sorted(common)))
 
 class ManipulationTargetGenerator(Generator[ManipulationTarget]):
-    """Active task phase's target object: authored name plus live map-frame pose."""
+    """Current or last manipulation target named by the task phase, with live map-frame pose.
+
+    Once an object is named it stays latched across later phases without a
+    target until a new object is named or the episode changes.
+    """
 
     requires = {
         "task_phase": TaskPhaseStateSpec,

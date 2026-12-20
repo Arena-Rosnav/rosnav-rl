@@ -739,11 +739,11 @@ TaskPhaseStateSpec = Annotated[
 
 @dataclass(frozen=True)
 class ManipulationTarget:
-    """The object addressed by the robot's task phase.
+    """A manipulation target: authored object name plus live map-frame pose.
 
-    All fields are None when the active phase has no manipulation target.
-    A usable target has both ``target_object_name`` and ``target_object_pose``;
-    the pose is None while its TF frame is not available yet.
+    All fields are None when no target is available. A usable target has both
+    ``target_object_name`` and ``target_object_pose``; the pose is None while
+    its TF frame is not available yet.
     """
 
     target_object_name: str | None = None
@@ -769,11 +769,11 @@ class ManipulationTarget:
 ManipulationTargetSpec = Annotated[
     ManipulationTarget,
     DataSpec(
-        description="Object addressed by the robot's active task phase, with live pose in the map frame",
+        description="A manipulation target with authored name and live pose in the map frame",
         shape="scalar dataclass; target_object_pose shape (7,)",
         units="pose: m, m, m, quaternion x, quaternion y, quaternion z, quaternion w",
         source="<robot_ns>/task_phase plus TF map -> PhaseObject.frame",
-        constraints="all target fields None when no target exists; target_object_pose None while TF is unresolved",
+        constraints="all fields None when no target is available; target_object_pose None while TF is unresolved",
         example=(
             "ManipulationTarget("
             "target_object_name='target_cube', "
