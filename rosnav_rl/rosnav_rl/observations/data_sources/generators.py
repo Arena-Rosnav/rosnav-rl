@@ -1637,8 +1637,8 @@ class ManipulationTargetGenerator(Generator[ManipulationTarget]):
         self._tf_buffer = tf2_ros.Buffer(node=node)
         self._tf_listener = tf2_ros.TransformListener(self._tf_buffer, node)
 
-        self._episode = None
-        self._latched = None
+        self._episode: str | None = None
+        self._latched: PhaseObjectState | None = None
 
     def _select(self, task_phase: TaskPhaseState) -> PhaseObjectState | None:
         if task_phase.phase is None or task_phase.phase < 0:
@@ -1680,13 +1680,13 @@ class ManipulationTargetGenerator(Generator[ManipulationTarget]):
             self._latched = None
 
         obj = self._select(task_phase)
-        has_target = obj is not None and obj.name
-
-        if has_target:
+        if obj is not None and obj.name:
             self._latched = obj
         elif not self._latch:
             self._latched = None
 
+        if self._latched is None:
+            return ManipulationTarget()
 
         return ManipulationTarget(
             target_object_name=self._latched.name,

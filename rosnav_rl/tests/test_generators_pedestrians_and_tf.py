@@ -24,9 +24,10 @@ from rosnav_rl.observations.data_sources.generators import (
     PedestrianSocialStateGenerator,
     PedestrianTypeGenerator,
     RobotPoseTFGenerator,
+    ManipulationTargetGenerator,
 )
 from rosnav_rl.observations.utils.pose import Pose2DType
-from rosnav_rl.observations.utils.types import ContactData, GraspState
+from rosnav_rl.observations.utils.types import ContactData, GraspState, ManipulationTarget, TaskPhaseState
 
 PARAMS = AgentParameters()
 
@@ -394,3 +395,79 @@ def test_grasp_state_is_empty_when_the_first_transform_lookup_fails(node):
     contacts = {"left_fingertip_contact": ContactData(), "right_fingertip_contact": ContactData()}
 
     assert gen.get_observation(contacts) == GraspState()
+
+def _target_phase(episode, phase, kind, *objects):
+    return TaskPhaseState(episode=episode, phase=phase, kind=kind, objects=tuple(objects))
+
+
+def _target_object(name, frame):
+    return PhaseObjectState(key="object", name=name, frame=frame)
+
+
+def test_manipulation_target_latches_across_phases_without_a_target(node):
+    gen = ManipulationTargetGenerator(name="manipulation_target", node=node)
+    gen._tf_buffer.set_transform(pose3d_transform("map", "env_0/cube", 1.0, 2.0, 0.8), "test")
+
+    picked = gen._generate(_target_phase("1", 0, "grasp", _target_object("cube", "env_0/cube")))
+    moved = gen._generate(_target_phase("1", 1, "goto"))
+
+    assert picked.target_object_name == "cube"
+    assert moved.target_object_name == "cube"
+    np.testing.assert_allclose(
+        moved.target_object_pose,
+        [1.0, 2.0, 0.8, 0.0, 0.0, 0.0, 1.0],
+        atol=1e-6,
+    )
+
+
+def test_manipulation_target_refreshes_pose_while_latched(node):
+    gen = ManipulationTargetGenerator(name="manipulation_target", node=node)
+    gen._tf_buffer.set_transform(pose3d_transform("map", "env_0/cube", 1.0, 2.0, 0.8), "test")
+    gen._generate(_target_phase("1", 0, "grasp", _target_object("cube", "env_0/cube")))
+
+    gen._tf_buffer.set_transform(pose3d_transform("map", "env_0/cube", 1.0, 2.0, 1.2), "test2")
+    moved = gen._generate(_target_phase("1", 1, "goto"))
+
+    assert moved.target_object_pose[2] == pytest.approx(1.2)
+
+
+def test_manipulation_target_switches_to_a_new_object(node):
+    gen = ManipulationTargetGenerator(name="manipulation_target", node=node)
+    gen._tf_buffer.set_transform(pose3d_transform("map", "env_0/cube", 1.0, 2.0, 0.8), "test")
+    gen._tf_buffer.set_transform(pose3d_transform("map", "env_0/ball", 3.0, 4.0, 0.6), "test")
+    gen._generate(_target_phase("1", 0, "grasp", _target_object("cube", "env_0/cube")))
+
+    switched = gen._generate(_target_phase("1", 1, "grasp", _target_object("ball", "env_0/ball")))
+
+    assert switched.target_object_name == "ball"
+    assert switched.target_object_pose[2] == pytest.approx(0.6)
+
+
+def test_manipulation_target_clears_on_episode_change(node):
+    gen = ManipulationTargetGenerator(name="manipulation_target", node=node)
+    gen._tf_buffer.set_transform(pose3d_transform("map", "env_0/cube", 1.0, 2.0, 0.8), "test")
+    gen._generate(_target_phase("1", 0, "grasp", _target_object("cube", "env_0/cube")))
+
+    cleared = gen._generate(TaskPhaseState(episode="2", phase=-1, kind=None))
+
+    assert cleared == ManipulationTarget()
+
+
+def test_manipulation_target_keeps_name_through_missing_tf(node):
+    gen = ManipulationTargetGenerator(name="manipulation_target", node=node)
+    gen._tf_buffer.set_transform(pose3d_transform("map", "env_0/cube", 1.0, 2.0, 0.8), "test")
+    gen._generate(_target_phase("1", 0, "grasp", _target_object("cube", "env_0/cube")))
+    gen._tf_buffer.clear()
+
+    missing = gen._generate(_target_phase("1", 1, "goto"))
+
+    assert missing.target_object_name == "cube"
+    assert missing.target_object_pose is None
+
+
+def test_manipulation_target_latch_can_be_disabled(node):
+    gen = ManipulationTargetGenerator(name="manipulation_target", node=node, latch=False)
+    gen._tf_buffer.set_transform(pose3d_transform("map", "env_0/cube", 1.0, 2.0, 0.8), "test")
+    gen._generate(_target_phase("1", 0, "grasp", _target_object("cube", "env_0/cube")))
+
+    assert gen._generate(_target_phase("1", 1, "goto")) == ManipulationTarget()
