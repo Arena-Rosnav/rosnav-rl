@@ -135,6 +135,9 @@ SBAlgorithmParameters          (base — shared by every algorithm)
 
 - `total_batch_size`, `n_epochs`, `gae_lambda`, `ent_coef`, `vf_coef`,
   `max_grad_norm`, `use_sde`, …
+- `compile_features_extractor` (default `false`) runs the forward of every
+  distinct features extractor of the policy through `torch.compile` while
+  training, inference runs it eagerly.
 
 **`OffPolicyParameters`** adds:
 

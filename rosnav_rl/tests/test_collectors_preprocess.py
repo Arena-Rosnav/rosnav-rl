@@ -2,8 +2,8 @@
 
 import numpy as np
 import pytest
-from arena_people_msgs.msg import Pedestrian, Pedestrians
 from arena_runtime_msgs.msg import PhaseObject, TaskPhase
+from arena_people_msgs.msg import PedestrianFrame
 from control_msgs.action import GripperCommand
 from control_msgs.msg import JointTrajectoryControllerState
 from geometry_msgs.msg import Point, Pose, PoseStamped, Quaternion, Twist, Vector3
@@ -167,7 +167,7 @@ def test_empty_image_is_an_empty_array():
 
 def test_people_and_arena_pedestrians_pass_through_unchanged():
     people = People(people=[Person(name="a", position=Point(x=1.0))])
-    crowd = Pedestrians(pedestrians=[Pedestrian(name="b", id=3)])
+    crowd = PedestrianFrame(name=["b"], id=[3])
     people_collector = PeopleCollector("people", topic="people")
     arena_collector = ArenaPedestrianCollector("pedestrians", topic="pedestrians")
 

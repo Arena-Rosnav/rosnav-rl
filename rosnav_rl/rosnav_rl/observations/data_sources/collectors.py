@@ -182,20 +182,20 @@ class PeopleCollector(Collector[people_msgs.People, PedestrianDetections]):
         return msg
 
 
-class ArenaPedestrianCollector(Collector[arena_people_msgs.Pedestrians, ArenaPedestrianDetections]):
+class ArenaPedestrianCollector(Collector[arena_people_msgs.PedestrianFrame, ArenaPedestrianDetections]):
     """A class that collects information about pedestrians from Arena simulator.
 
-    Processes arena_people_msgs/Pedestrians messages which include:
+    Processes arena_people_msgs/PedestrianFrame messages which include:
     - Header with timestamp
-    - Array of Pedestrian objects with:
+    - Parallel arrays with one row per pedestrian:
       - name: Pedestrian identifier
       - id: Unique ID
-      - pose: Full 3D pose (position + orientation)
-      - twist: Linear and angular velocities
+      - position, orientation: Full 3D pose
+      - linear, angular: Velocities
       - animation_state: Behavioral state (IDLE, WALKING, RUNNING, etc.)
     """
 
-    def _preprocess(self, msg: arena_people_msgs.Pedestrians) -> arena_people_msgs.Pedestrians:
+    def _preprocess(self, msg: arena_people_msgs.PedestrianFrame) -> arena_people_msgs.PedestrianFrame:
         return msg
 
 

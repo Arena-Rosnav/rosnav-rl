@@ -12,6 +12,7 @@ import posixpath
 from typing import TYPE_CHECKING, Any
 
 from ..data_sources.base import Collector, DataSource, Generator
+from ..utils.reachability_tube import bound_metadata
 
 if TYPE_CHECKING:
     from rclpy.node import Node
@@ -257,10 +258,21 @@ def set_grasp_frames(config: dict[str, Any], robot_frame: str, target_frame: str
 def set_pedestrians_topic(config: dict[str, Any], robot_ns: str) -> None:
     """Point every Arena pedestrian collector in *config* at the arena_peds topic of the env that owns *robot_ns*."""
     for ds in config.get("datasources", {}).values():
-        if ds.get("type") in ("arena_people_msgs/Pedestrians", "ArenaPedestrianCollector"):
+        if ds.get("type") in ("arena_people_msgs/PedestrianFrame", "ArenaPedestrianCollector"):
             ds.setdefault("params", {})["topic"] = posixpath.join(
                 posixpath.dirname(posixpath.dirname(robot_ns)), "arena_peds"
             )
+
+
+def without_unsolved_tube(config: dict[str, Any], parameters: AgentParameters) -> dict[str, Any]:
+    """*config* without its reachability tube sources when no bundled table fits the velocity bound of *parameters*."""
+    try:
+        bound_metadata(parameters.max_linear_vel, parameters.max_angular_vel)
+    except ValueError:
+        tube = ("PedestrianTubeValueGenerator", "CrowdReachabilityTubeGenerator")
+        datasources = {name: ds for name, ds in config.get("datasources", {}).items() if ds.get("type") not in tube}
+        return {**config, "datasources": datasources}
+    return config
 
 
 def create_observation_manager_from_config(
