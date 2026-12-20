@@ -739,7 +739,7 @@ TaskPhaseStateSpec = Annotated[
 
 @dataclass(frozen=True)
 class ManipulationTarget:
-    """The object addressed by the robot's active task phase.
+    """The object addressed by the robot's task phase.
 
     All fields are None when the active phase has no manipulation target.
     A usable target has both ``target_object_name`` and ``target_object_pose``;

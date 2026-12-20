@@ -1623,6 +1623,7 @@ class ManipulationTargetGenerator(Generator[ManipulationTarget]):
         name: str,
         node: rclpy.Node | None = None,
         target_frame: str = "map",
+        latch: bool = True,
         keys: Sequence[str] | None = None,
         **kwargs: Any,
     ):
@@ -1631,9 +1632,13 @@ class ManipulationTargetGenerator(Generator[ManipulationTarget]):
             raise ValueError("ManipulationTargetGenerator requires a ROS 2 node.")
 
         self._target_frame = target_frame
+        self._latch = latch
         self._keys = tuple(self.KEYS if keys is None else keys)
         self._tf_buffer = tf2_ros.Buffer(node=node)
         self._tf_listener = tf2_ros.TransformListener(self._tf_buffer, node)
+
+        self._episode = None
+        self._latched = None
 
     def _select(self, task_phase: TaskPhaseState) -> PhaseObjectState | None:
         if task_phase.phase is None or task_phase.phase < 0:
@@ -1667,18 +1672,28 @@ class ManipulationTargetGenerator(Generator[ManipulationTarget]):
         **kwargs: Any,
     ) -> ManipulationTarget:
         if task_phase is None:
-            return ManipulationTarget()
+            raise ValueError("ManipulationTargetGenerator requires a TaskPhaseState, got None")
+
+        # clear latch on new episode
+        if task_phase.episode != self._episode:
+            self._episode = task_phase.episode
+            self._latched = None
 
         obj = self._select(task_phase)
-        if obj is None or not obj.name:
-            return ManipulationTarget()
+        has_target = obj is not None and obj.name
+
+        if has_target:
+            self._latched = obj
+        elif not self._latch:
+            self._latched = None
+
 
         return ManipulationTarget(
-            target_object_name=obj.name,
-            target_object_pose=self._lookup_pose(obj.frame),
-            target_object_frame=obj.frame or None,
-            target_object_link=obj.link or None,
-            target_object_key=obj.key or None,
+            target_object_name=self._latched.name,
+            target_object_pose=self._lookup_pose(self._latched.frame),
+            target_object_frame=self._latched.frame or None,
+            target_object_link=self._latched.link or None,
+            target_object_key=self._latched.key or None,
             episode=task_phase.episode,
             phase=task_phase.phase,
             phase_kind=task_phase.kind,
