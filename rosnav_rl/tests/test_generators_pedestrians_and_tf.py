@@ -27,7 +27,13 @@ from rosnav_rl.observations.data_sources.generators import (
     ManipulationTargetGenerator,
 )
 from rosnav_rl.observations.utils.pose import Pose2DType
-from rosnav_rl.observations.utils.types import ContactData, GraspState, ManipulationTarget, TaskPhaseState
+from rosnav_rl.observations.utils.types import (
+    ContactData,
+    GraspState,
+    ManipulationTarget,
+    PhaseObjectState,
+    TaskPhaseState,
+)
 
 PARAMS = AgentParameters()
 
