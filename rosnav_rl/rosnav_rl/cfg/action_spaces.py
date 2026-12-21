@@ -61,7 +61,7 @@ the strategy config into a concrete ``discrete_actions`` list.  Until that call
 
 from __future__ import annotations
 
-from collections.abc import Sequence, Sized
+from collections.abc import Sequence
 from enum import StrEnum
 from typing import Annotated, Any, Literal, Protocol, SupportsFloat, cast
 
@@ -251,7 +251,7 @@ class DifferentialDriveActionSpace(BaseActionSpace, frozen=True):
 
     def decode(self, action: np.ndarray) -> np.ndarray:
         if self.discrete_actions is not None:
-            idx = int(action[0]) if isinstance(action, Sized) else int(action)
+            idx = int(np.asarray(action).reshape(-1)[0])
             a = self.discrete_actions[idx]
             return np.array([a["linear"], 0.0, a["angular"]], dtype=np.float32)
         return np.array([action[0], 0.0, action[1]], dtype=np.float32)
@@ -388,7 +388,7 @@ class OmnidirectionalActionSpace(BaseActionSpace, frozen=True):
 
     def decode(self, action: np.ndarray) -> np.ndarray:
         if self.discrete_actions is not None:
-            idx = int(action[0]) if isinstance(action, Sized) else int(action)
+            idx = int(np.asarray(action).reshape(-1)[0])
             a = self.discrete_actions[idx]
             return np.array([a["linear_x"], a["linear_y"], a["angular"]], dtype=np.float32)
         return np.asarray(action[:3], dtype=np.float32)
