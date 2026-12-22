@@ -67,7 +67,7 @@ void DRLController::configure(
   subgoal_pub_ = node->create_publisher<geometry_msgs::msg::PoseStamped>("subgoal", 1);
 
   // Create a timer for periodically publishing the subgoal
-  subgoal_timer_ = node->create_wall_timer(
+  subgoal_timer_ = node->create_timer(
     std::chrono::duration<double>(1.0 / subgoal_frequency),
     std::bind(&DRLController::publishSubgoal, this),
     callback_group_);
