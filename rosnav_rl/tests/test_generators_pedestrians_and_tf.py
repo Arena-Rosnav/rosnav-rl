@@ -477,3 +477,19 @@ def test_manipulation_target_latch_can_be_disabled(node):
     gen._generate(_target_phase("1", 0, "grasp", _target_object("cube", "env_0/cube")))
 
     assert gen._generate(_target_phase("1", 1, "goto")) == ManipulationTarget()
+
+def test_manipulation_target_is_empty_before_the_first_named_object(node):
+    gen = ManipulationTargetGenerator(name="manipulation_target", node=node)
+
+    idle = gen._generate(_target_phase("1", 0, "grasp"))
+    no_phase = gen._generate(TaskPhaseState(episode="1", phase=-1, kind=None))
+
+    assert idle == ManipulationTarget()
+    assert no_phase == ManipulationTarget()
+
+
+def test_manipulation_target_rejects_a_missing_task_phase(node):
+    gen = ManipulationTargetGenerator(name="manipulation_target", node=node)
+
+    with pytest.raises(ValueError, match="requires a TaskPhaseState, got None"):
+        gen._generate(None)
