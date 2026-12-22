@@ -30,28 +30,28 @@ void DRLController::configure(
   std::string service_name = "get_command";
   rcl_interfaces::msg::ParameterDescriptor service_name_descriptor;
   service_name_descriptor.description = "The name of the service to call to get the velocity commands from the DRL agent.";
-  node->declare_parameter(plugin_name_ + ".service_name", service_name, service_name_descriptor, true);
+  node->declare_parameter(plugin_name_ + ".service_name", service_name, service_name_descriptor);
   node->get_parameter(plugin_name_ + ".service_name", service_name);
   
   double subgoal_frequency;
   rcl_interfaces::msg::ParameterDescriptor subgoal_frequency_descriptor;
   subgoal_frequency_descriptor.description = "The frequency in Hz at which the subgoal is published.";
-  node->declare_parameter(plugin_name_ + ".subgoal_frequency", 2.0, subgoal_frequency_descriptor, true);
+  node->declare_parameter(plugin_name_ + ".subgoal_frequency", 2.0, subgoal_frequency_descriptor);
   node->get_parameter(plugin_name_ + ".subgoal_frequency", subgoal_frequency);
 
   rcl_interfaces::msg::ParameterDescriptor min_lookahead_dist_descriptor;
   min_lookahead_dist_descriptor.description = "The minimum lookahead distance in meters. This is the shortest distance the robot will look ahead on the path, used at low speeds.";
-  node->declare_parameter(plugin_name_ + ".min_lookahead_dist", 0.5, min_lookahead_dist_descriptor, true);
+  node->declare_parameter(plugin_name_ + ".min_lookahead_dist", 0.5, min_lookahead_dist_descriptor);
   node->get_parameter(plugin_name_ + ".min_lookahead_dist", min_lookahead_dist_);
 
   rcl_interfaces::msg::ParameterDescriptor max_lookahead_dist_descriptor;
   max_lookahead_dist_descriptor.description = "The maximum lookahead distance in meters. This is the longest distance the robot will look ahead on the path, used at high speeds.";
-  node->declare_parameter(plugin_name_ + ".max_lookahead_dist", 2.5, max_lookahead_dist_descriptor, true);
+  node->declare_parameter(plugin_name_ + ".max_lookahead_dist", 2.5, max_lookahead_dist_descriptor);
   node->get_parameter(plugin_name_ + ".max_lookahead_dist", max_lookahead_dist_);
 
   rcl_interfaces::msg::ParameterDescriptor lookahead_time_descriptor;
   lookahead_time_descriptor.description = "The time in seconds to look ahead on the path. The actual lookahead distance is calculated as `current_velocity * lookahead_time` and clamped between `min_lookahead_dist` and `max_lookahead_dist`.";
-  node->declare_parameter(plugin_name_ + ".lookahead_time", 1.5, lookahead_time_descriptor, true);
+  node->declare_parameter(plugin_name_ + ".lookahead_time", 1.5, lookahead_time_descriptor);
   node->get_parameter(plugin_name_ + ".lookahead_time", lookahead_time_);
 
   RCLCPP_INFO(logger_, "[ROSNAV_CONTROLLER] Configuring plugin '%s' — connecting to service '%s'", plugin_name_.c_str(), service_name.c_str());
