@@ -8,7 +8,7 @@ from rosnav_rl.observations.factory.factory import (
     set_robot_pose_frames,
 )
 from rosnav_rl.rl_agent import RL_Agent
-from rosnav_rl.utils.agent_paths import resolve_observations_config_path
+from rosnav_rl.utils.agent_paths import CHECKPOINTS, agent_checkpoint, resolve_observations_config_path
 from rosnav_rl.utils.yaml_io import load_yaml
 
 from .base_server import ActionServer, ObservationCollector
@@ -108,7 +108,10 @@ class ArenaActionServer(ActionServer):
         self.agent_parameters: AgentParameters = spec.parameters
 
         agent = RL_Agent(spec)
-        agent.load_model(path=model_dir / "best_model.zip")
+        checkpoint = agent_checkpoint(model_dir)
+        if checkpoint.name != CHECKPOINTS[0]:
+            self.logger.warning(f"Agent '{self.agent_name}' has no {CHECKPOINTS[0]}, loading {checkpoint}")
+        agent.load_model(path=checkpoint)
         return agent
 
     def _initialize_observation_collector(self) -> ObservationCollector:
