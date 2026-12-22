@@ -206,7 +206,7 @@ class ArmJointPositionSpace(BaseObservationSpace):
         Returns the Gym space for the arm joint position observation.
 
         Returns:
-            spaces.Space: The Gym space for the subgoal observation.
+            spaces.Space: The Gym space for the arm joint position observation.
         """
         limits = np.asarray(self._limits, dtype=np.float32)  # (n, 2)
         return spaces.Box(low=limits[:, 0], high=limits[:, 1], dtype=np.float32)
@@ -258,7 +258,7 @@ class ArmJointVelocitySpace(BaseObservationSpace):
         Returns the Gym space for the arm joint velocity observation.
 
         Returns:
-            spaces.Space: The Gym space for the subgoal observation.
+            spaces.Space: The Gym space for the arm joint velocity observation.
         """
         return spaces.Box(low=-self._limits, high=self._limits, dtype=np.float32)
 
