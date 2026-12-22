@@ -324,9 +324,7 @@ def test_grasp_success_requires_a_named_target_and_rearms_after_absence():
 
 
 def test_object_retention_does_not_penalise_while_the_target_pose_is_missing():
-    rf = RewardFunction(
-        {"object_retention": {"reward": -5.0, "acquire_steps": 1, "drop_steps": 1, "terminate": True}}
-    )
+    rf = RewardFunction({"object_retention": {"reward": -5.0, "acquire_steps": 1, "drop_steps": 1, "terminate": True}})
 
     _grasp_step(rf, _target(_pose3d(1.0, 0.0)), TARGET)
     assert _grasp_step(rf, _target(name=TARGET)) == (0.0, {})
@@ -337,9 +335,7 @@ def test_object_retention_does_not_penalise_while_the_target_pose_is_missing():
 
 
 def test_object_retention_clears_progress_when_the_target_goes_away():
-    rf = RewardFunction(
-        {"object_retention": {"reward": -5.0, "acquire_steps": 1, "drop_steps": 1, "terminate": True}}
-    )
+    rf = RewardFunction({"object_retention": {"reward": -5.0, "acquire_steps": 1, "drop_steps": 1, "terminate": True}})
 
     _grasp_step(rf, _target(_pose3d(1.0, 0.0)), TARGET)
     assert _grasp_step(rf, ManipulationTarget()) == (0.0, {})

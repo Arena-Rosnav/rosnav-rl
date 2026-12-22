@@ -706,6 +706,7 @@ def is_untracked_pose(pose: Pose3D) -> bool:
     """True for the zero pose a TF pose generator holds before its frame exists."""
     return bool(np.linalg.norm(pose[:3]) < 1e-6)
 
+
 @dataclass(frozen=True)
 class PhaseObjectState:
     key: str
@@ -720,6 +721,7 @@ class TaskPhaseState:
     phase: int | None = None
     kind: str | None = None
     objects: tuple[PhaseObjectState, ...] = ()
+
 
 TaskPhaseStateSpec = Annotated[
     TaskPhaseState,
@@ -736,6 +738,7 @@ TaskPhaseStateSpec = Annotated[
         ),
     ),
 ]
+
 
 @dataclass(frozen=True)
 class ManipulationTarget:
@@ -760,10 +763,7 @@ class ManipulationTarget:
     @property
     def has_target(self) -> bool:
         """Whether both the target identity and its live pose are available."""
-        return (
-            self.target_object_name is not None
-            and self.target_object_pose is not None
-        )
+        return self.target_object_name is not None and self.target_object_pose is not None
 
 
 ManipulationTargetSpec = Annotated[

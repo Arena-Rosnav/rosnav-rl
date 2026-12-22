@@ -216,6 +216,7 @@ def test_gripper_state_reads_the_action_feedback_message():
     assert collector.message_type is GripperCommand.Impl.FeedbackMessage
     assert collector.get_observation() == {"position": 0.25, "effort": 4.0, "stalled": True, "reached_goal": False}
 
+
 def test_task_phase_reads_the_active_phase_and_its_addressed_objects():
     collector = TaskPhaseCollector("task_phase", topic="task_phase")
 

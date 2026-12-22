@@ -292,6 +292,7 @@ class GripperStateSpace(BaseObservationSpace):
     and effort values are normalized to the range [0, 1], while the boolean
     states are represented as floating-point values.
     """
+
     name = "GripperStateSpace"
     requires = {"gripper_state": GripperState}
 

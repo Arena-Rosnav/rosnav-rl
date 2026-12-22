@@ -402,6 +402,7 @@ def test_grasp_state_is_empty_when_the_first_transform_lookup_fails(node):
 
     assert gen.get_observation(contacts) == GraspState()
 
+
 def _target_phase(episode, phase, kind, *objects):
     return TaskPhaseState(episode=episode, phase=phase, kind=kind, objects=tuple(objects))
 
@@ -477,6 +478,7 @@ def test_manipulation_target_latch_can_be_disabled(node):
     gen._generate(_target_phase("1", 0, "grasp", _target_object("cube", "env_0/cube")))
 
     assert gen._generate(_target_phase("1", 1, "goto")) == ManipulationTarget()
+
 
 def test_manipulation_target_is_empty_before_the_first_named_object(node):
     gen = ManipulationTargetGenerator(name="manipulation_target", node=node)

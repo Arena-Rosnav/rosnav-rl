@@ -325,6 +325,7 @@ class ContactCollector(Collector[ros_gz_interfaces.Contacts, ContactData]):
             return ContactData()
         return self._value if self._value is not None else ContactData()
 
+
 class TaskPhaseCollector(Collector[TaskPhase, TaskPhaseState]):
     """Collects a robot's active task phase."""
 

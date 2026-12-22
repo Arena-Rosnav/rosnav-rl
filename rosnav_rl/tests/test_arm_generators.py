@@ -159,7 +159,9 @@ def test_missing_target_or_pose_gives_the_neutral_relative_pose():
 
     np.testing.assert_allclose(relative_with_target(gen, grasp, None), gen.NEUTRAL)
     np.testing.assert_allclose(relative_with_target(gen, grasp, ManipulationTarget()), gen.NEUTRAL)
-    np.testing.assert_allclose(relative_with_target(gen, grasp, ManipulationTarget(target_object_name=TARGET)), gen.NEUTRAL)
+    np.testing.assert_allclose(
+        relative_with_target(gen, grasp, ManipulationTarget(target_object_name=TARGET)), gen.NEUTRAL
+    )
 
 
 def test_missing_target_pose_clears_the_cached_approach_direction():

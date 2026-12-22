@@ -1605,6 +1605,7 @@ class GraspStateGenerator(Generator[GraspState]):
             return GraspState()
         return GraspState(other=tuple(sorted(common)))
 
+
 class ManipulationTargetGenerator(Generator[ManipulationTarget]):
     """Current or last manipulation target named by the task phase, with live map-frame pose.
 
@@ -1702,6 +1703,7 @@ class ManipulationTargetGenerator(Generator[ManipulationTarget]):
             phase=task_phase.phase,
             phase_kind=task_phase.kind,
         )
+
 
 class CrowdReachabilityGenerator(Generator[CrowdReachability]):
     """Share of the robot's candidate velocities that lead to contact within `horizon`: largest, second largest, count above one half, union."""
