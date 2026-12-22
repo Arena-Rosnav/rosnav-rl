@@ -263,6 +263,7 @@ def test_object_lifted_takes_its_spawn_height_from_the_first_tracked_pose():
     assert _lift_step(rf, 0.55)[0] == 0.0
     assert _lift_step(rf, 0.7)[0] == pytest.approx(5.0)
 
+
 def test_object_lifted_reset_rearms_the_award():
     rf = _object_lifted(lift_steps=1)
 
