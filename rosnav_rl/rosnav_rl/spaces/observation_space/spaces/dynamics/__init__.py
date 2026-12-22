@@ -10,6 +10,12 @@ Production Spaces:
 Legacy Spaces:
     - LastActionSpace: Original last action space
     - SubgoalInRobotFrameSpace: Subgoal in robot frame
+
+Manipulation Spaces:
+    - ArmJointPositionSpace: Arm joint positions from joint states
+    - ArmJointVelocitySpace: Arm joint velocities from joint states
+    - GripperStateSpace: Normalized gripper opening, effort and flags
+    - GraspStateSpace: Whether the gripper currently grasps an object
 """
 
 from .advanced_dynamics_spaces import (

@@ -19,6 +19,10 @@ Crowd Scalar Spaces:
     - CrowdTimeToContactSpace: Crowd time-to-contact summary
     - CrowdReachabilitySpace: Share of the robot's velocities blocked by the crowd
     - CrowdReachabilityTubeSpace: Crowd HJ reachability tube summary
+
+Target Spaces:
+    - TargetPositionSpace: Target position relative to the grasp frame, bounded by max_reach
+    - TargetOrientationSpace: Target orientation relative to the grasp frame
 """
 
 from .advanced_environment_spaces import (

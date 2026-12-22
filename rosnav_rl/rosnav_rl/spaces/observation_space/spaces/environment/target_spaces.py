@@ -14,7 +14,13 @@ from rosnav_rl.spaces.observation_space.spaces.base_observation_space import (
 
 @SpaceFactory.register(auto_name=True, category=SpaceCategory.ENVIRONMENT)
 class TargetPositionSpace(BaseObservationSpace):
-    """Target position in the grasp frame, magnitude saturated at max_reach."""
+    """Observation space representing the target position relative to the grasp frame.
+
+    This class defines a 3D observation space containing the relative position
+    (x, y, z) of the target from the gripper's perspective. The position is
+    normalized using the maximum reach parameter, with its magnitude smoothly
+    saturated to the range [0, 1] using the hyperbolic tangent function.
+    """
 
     name = "TargetPositionSpace"
     requires = {"gripper_target_relative_pose": RelativePose3D}
@@ -24,6 +30,11 @@ class TargetPositionSpace(BaseObservationSpace):
         super().__init__(*args, **kwargs)
 
     def get_gym_space(self) -> spaces.Box:
+        """Returns the Gym space for the target position observation.
+
+        Returns:
+            spaces.Box: A 3D continuous observation space with values in [-1, 1].
+        """
         return spaces.Box(low=-1.0, high=1.0, shape=(3,), dtype=np.float32)
 
     @BaseObservationSpace.apply_normalization
@@ -33,6 +44,24 @@ class TargetPositionSpace(BaseObservationSpace):
         *args: Any,
         **kwargs: Any,
     ) -> np.ndarray:
+        """Encodes the target position relative to the grasp frame.
+
+        Args:
+            gripper_target_relative_pose: Relative pose of the target in the grasp frame.
+                - Shape: (7,) - [x, y, z, qx, qy, qz, qw]
+                - Dtype: np.float32
+                - Units: Meters for position, unitless for quaternion.
+                - Coordinate frame: Grasp frame.
+                - Example: [0.5, -0.2, 0.3, 0.0, 0.0, 0.0, 1.0]
+
+        Returns:
+            np.ndarray: (Normalized) Target position relative to the grasp frame.
+                - Shape: (3,) - [x, y, z] coordinates.
+                - Dtype: np.float32
+                - Range: [-1, 1] for each component.
+                - Units: Dimensionless.
+                - Example: [0.5, -0.2, 0.3] (normalized relative position).
+        """
         position = gripper_target_relative_pose[:3]
         distance = float(np.linalg.norm(position))
 
@@ -45,12 +74,22 @@ class TargetPositionSpace(BaseObservationSpace):
 
 @SpaceFactory.register(auto_name=True, category=SpaceCategory.ENVIRONMENT)
 class TargetOrientationSpace(BaseObservationSpace):
-    """Target orientation relative to the grasp frame, bounded by pi."""
+    """Observation space representing the target orientation relative to the grasp frame.
+
+    This class defines a 3D observation space containing the relative orientation
+    of the target, represented as a rotation vector. The rotation vector is
+    normalized by pi, bounding each component to the range [-1, 1].
+    """
 
     name = "TargetOrientationSpace"
     requires = {"gripper_target_relative_pose": RelativePose3D}
 
     def get_gym_space(self) -> spaces.Box:
+        """Returns the Gym space for the target orientation observation.
+
+        Returns:
+            spaces.Box: A 3D continuous observation space with values in [-1, 1].
+        """
         return spaces.Box(low=-1.0, high=1.0, shape=(3,), dtype=np.float32)
 
     @BaseObservationSpace.apply_normalization
@@ -60,5 +99,23 @@ class TargetOrientationSpace(BaseObservationSpace):
         *args: Any,
         **kwargs: Any,
     ) -> np.ndarray:
+        """Encodes the target orientation relative to the grasp frame.
+
+        Args:
+            gripper_target_relative_pose: Relative pose of the target in the grasp frame.
+                - Shape: (7,) - [x, y, z, qx, qy, qz, qw]
+                - Dtype: np.float32
+                - Units: Meters for position, unitless for quaternion.
+                - Coordinate frame: Grasp frame.
+                - Example: [0.5, -0.2, 0.3, 0.0, 0.0, 0.7071, 0.7071]
+
+        Returns:
+            np.ndarray: (Normalized) Target orientation relative to the grasp frame.
+                - Shape: (3,) - Rotation vector [rx, ry, rz].
+                - Dtype: np.float32
+                - Range: [-1, 1] for each component.
+                - Units: Dimensionless (rotation vector divided by pi).
+                - Example: [0.0, 0.0, 0.5] (rotation of approximately 90 degrees around z).
+        """
         rotvec = R.from_quat(gripper_target_relative_pose[3:7]).as_rotvec()
         return (rotvec / np.pi).astype(np.float32)
