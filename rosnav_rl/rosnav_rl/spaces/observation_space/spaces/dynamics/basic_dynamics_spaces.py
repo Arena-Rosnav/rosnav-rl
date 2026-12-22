@@ -184,7 +184,7 @@ def _joint_vector(joint_states: JointStates, joint_names: list[str], type: str, 
 class ArmJointPositionSpace(BaseObservationSpace):
     """Observation Space representing the joint positions of the robot arm.
 
-    This class defines a 1D observation space bounded by the arms joint limits.
+    This class defines a 1D observation space bounded by the arms joint position limits.
     """
 
     name = "ArmJointPositionSpace"
@@ -236,7 +236,7 @@ class ArmJointPositionSpace(BaseObservationSpace):
 class ArmJointVelocitySpace(BaseObservationSpace):
     """Observation Space representing the joint velocity of the robot arm.
 
-    This class defines a 1D observation space bounded by the arms joint limits.
+    This class defines a 1D observation space bounded by the arms joint velocity limits.
     """
 
     name = "ArmJointVelocitySpace"
