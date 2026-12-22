@@ -8,7 +8,6 @@ calculations on data from other `DataSource`s.
 from __future__ import annotations
 
 import math
-import threading
 import time
 from collections import defaultdict
 from collections.abc import Sequence
@@ -22,7 +21,7 @@ import rclpy
 import rclpy.duration
 import rclpy.time
 import tf2_ros
-from arena_runtime_msgs.msg import PhaseObject, TaskPhase
+from arena_runtime_msgs.msg import PhaseObject
 from scipy.spatial.transform import Rotation as R
 from tf_transformations import euler_from_quaternion
 

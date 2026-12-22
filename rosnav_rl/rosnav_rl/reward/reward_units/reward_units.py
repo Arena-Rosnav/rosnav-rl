@@ -21,7 +21,6 @@ from rosnav_rl.observations.utils.types import (
     RobotActionVector,
     SafetyStatus,
     SubgoalRelativePosition,
-    is_untracked_pose,
 )
 
 from ..constants import DEFAULTS
