@@ -188,7 +188,7 @@ class ArmJointPositionSpace(BaseObservationSpace):
     """
 
     name = "ArmJointPositionSpace"
-    requires = {"joint_states", JointStates}
+    requires = {"joint_states": JointStates}
 
     def __init__(
         self,
@@ -240,7 +240,7 @@ class ArmJointVelocitySpace(BaseObservationSpace):
     """
 
     name = "ArmJointVelocitySpace"
-    requires = {"joint_states", JointStates}
+    requires = {"joint_states": JointStates}
 
     def __init__(
         self,
