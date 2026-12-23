@@ -68,6 +68,17 @@ def resolve_agent_dir(agent_name: str) -> Path:
     )
 
 
+CHECKPOINTS = ("best_model.zip", "last_model.zip")
+
+
+def agent_checkpoint(agent_dir: Path) -> Path:
+    """The agent's best_model.zip, else its last_model.zip, or raise FileNotFoundError."""
+    for name in CHECKPOINTS:
+        if (agent_dir / name).is_file():
+            return agent_dir / name
+    raise FileNotFoundError(f"Agent '{agent_dir.name}' at {agent_dir} has neither {' nor '.join(CHECKPOINTS)}")
+
+
 def resolve_observations_config_path(spec: AgentConfig) -> Path:
     """Resolve the observations YAML the agent was trained with, or raise FileNotFoundError."""
     if spec.observations_config is None:

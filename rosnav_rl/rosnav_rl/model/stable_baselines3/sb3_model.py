@@ -729,8 +729,8 @@ class StableBaselinesModel(RL_Model[_SupportedStableBaselinesModels, "sb3_cfg.SB
             )
 
         policy_space = self._rl_agent.space_manager.policy_action_space
-        assert isinstance(policy_space, gym.spaces.Box)
-        actions = np.clip(actions, policy_space.low, policy_space.high)
+        if isinstance(policy_space, gym.spaces.Box):
+            actions = np.clip(actions, policy_space.low, policy_space.high)
 
         return actions.squeeze(axis=0), state
 

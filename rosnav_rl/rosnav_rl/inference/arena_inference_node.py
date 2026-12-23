@@ -36,7 +36,12 @@ from rosnav_rl.observations.factory.factory import (
 )
 from rosnav_rl.observations.utils.semantic import straight_line_subgoal
 from rosnav_rl.rl_agent import RL_Agent
-from rosnav_rl.utils.agent_paths import resolve_agent_dir, resolve_observations_config_path
+from rosnav_rl.utils.agent_paths import (
+    CHECKPOINTS,
+    agent_checkpoint,
+    resolve_agent_dir,
+    resolve_observations_config_path,
+)
 from rosnav_rl.utils.rostopic import Namespace
 from rosnav_rl.utils.yaml_io import load_yaml
 
@@ -162,7 +167,10 @@ class ArenaInferenceNode:
         self._agent_spec = spec
         self._agent_parameters: AgentParameters = spec.parameters
         agent = RL_Agent(spec)
-        agent.load_model(path=model_dir / "best_model.zip")
+        checkpoint = agent_checkpoint(model_dir)
+        if checkpoint.name != CHECKPOINTS[0]:
+            self.logger.warning(f"Agent '{self.agent_name}' has no {CHECKPOINTS[0]}, loading {checkpoint}")
+        agent.load_model(path=checkpoint)
         return agent
 
     def _load_observation_manager(self) -> ObservationManager:
