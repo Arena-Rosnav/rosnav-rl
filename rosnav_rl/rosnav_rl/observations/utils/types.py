@@ -690,6 +690,10 @@ class GraspState:
     def grasping(self) -> bool:
         return bool(self.other)
 
+    def holds(self, name: str) -> bool:
+        """Whether the object is grasped, a contact naming it plain or under a namespace such as env_0/."""
+        return any(other == name or other.endswith(f"/{name}") for other in self.other)
+
 
 GraspStateSpec = Annotated[
     GraspState,

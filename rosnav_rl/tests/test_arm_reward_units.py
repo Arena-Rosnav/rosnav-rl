@@ -357,6 +357,22 @@ def test_delivery_success_ignores_missing_target_and_missing_pose():
     assert info["done_reason"] == DONE_REASONS.SUCCESS
 
 
+@pytest.mark.parametrize("contact", [TARGET, f"env_0/{TARGET}"])
+def test_a_contact_names_the_target_plain_or_under_its_env(contact):
+    grasp = RewardFunction({"grasp": {"reward": 5.0}})
+    assert _grasp_step(grasp, _target(_pose3d()), contact)[0] == pytest.approx(5.0)
+
+    lifted = RewardFunction({"object_lifted": {"reward": 5.0, "acquire_steps": 1, "lift_steps": 1, "min_height": 0.0}})
+    _grasp_step(lifted, _target(_pose3d()), contact)
+    assert _grasp_step(lifted, _target(_pose3d(z=0.5)), contact)[0] == pytest.approx(5.0)
+
+
+def test_a_contact_with_a_longer_object_name_is_not_the_target():
+    rf = RewardFunction({"grasp": {"reward": 5.0}})
+
+    assert _grasp_step(rf, _target(_pose3d()), f"env_0/big_{TARGET}", f"{TARGET}_2") == (0.0, {})
+
+
 def _goal_step(reward_function: RewardFunction, distance: float) -> tuple[float, dict]:
     metrics = np.array([distance, 0.0], dtype=np.float32)
     return _step(reward_function, dist_angle_to_goal=metrics, dist_angle_to_subgoal=metrics)

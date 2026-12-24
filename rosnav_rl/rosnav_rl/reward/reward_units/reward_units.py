@@ -2126,7 +2126,7 @@ class RewardGraspSuccess(RewardUnit):
 
     def __call__(
         self,
-        grasp_state: GraspStateSpec,
+        grasp_state: GraspState,
         manipulation_target: ManipulationTarget,
         *args: Any,
         **kwargs: Any,
@@ -2141,7 +2141,7 @@ class RewardGraspSuccess(RewardUnit):
             self._target = target
             self._was_grasping = False
 
-        grasping = grasp_state.grasping and target in grasp_state.other
+        grasping = grasp_state.holds(target)
 
         if grasping and not self._was_grasping:
             self.add_reward(self._reward)
@@ -2233,7 +2233,7 @@ class RewardObjectRetention(RewardUnit):
         if target != self._target:
             self._switch_target(target)
 
-        if target in grasp_state.other:
+        if grasp_state.holds(target):
             self._held_steps += 1
             self._lost_steps = 0
             if self._held_steps >= self._acquire_steps:
@@ -2328,7 +2328,7 @@ class RewardDeliverySuccess(RewardUnit):
 
     def __call__(
         self,
-        grasp_state: GraspStateSpec,
+        grasp_state: GraspState,
         manipulation_target: ManipulationTarget,
         *args: Any,
         **kwargs: Any,
@@ -2340,7 +2340,7 @@ class RewardDeliverySuccess(RewardUnit):
         if target != self._target:
             self._switch_target(target)
 
-        if target in grasp_state.other:
+        if grasp_state.holds(target):
             self._held_steps += 1
             self._settled_steps = 0
             if self._held_steps >= self._acquire_steps:
@@ -2424,7 +2424,7 @@ class RewardArmReach(RewardUnit):
         grasp_dist_angle: DistanceAngleMetrics,
         manipulation_target: ManipulationTarget,
         robot_pose: Pose2D,
-        grasp_state: GraspStateSpec,
+        grasp_state: GraspState,
         *args: Any,
         **kwargs: Any,
     ) -> None:
@@ -2439,7 +2439,7 @@ class RewardArmReach(RewardUnit):
             self._target = target
             self._clear_baseline()
 
-        if target in grasp_state.other:
+        if grasp_state.holds(target):
             return
 
         d = float(grasp_dist_angle[0])
@@ -2522,7 +2522,7 @@ class RewardObjectLifted(RewardUnit):
     def __call__(
         self,
         manipulation_target: ManipulationTarget,
-        grasp_state: GraspStateSpec,
+        grasp_state: GraspState,
         *args: Any,
         **kwargs: Any,
     ) -> None:
@@ -2544,7 +2544,7 @@ class RewardObjectLifted(RewardUnit):
         if self._z0 is None:
             self._z0 = z
 
-        grasping = target in grasp_state.other
+        grasping = grasp_state.holds(target)
         if grasping:
             self._held_steps += 1
             if self._held_steps >= self._acquire_steps:
