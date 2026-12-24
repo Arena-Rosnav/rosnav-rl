@@ -4,7 +4,17 @@ import gymnasium as gym
 import torch as th
 from torch import nn
 
-from rosnav_rl.spaces.observation_space.spaces.dynamics import LastActionSpace
+from rosnav_rl.spaces.observation_space.spaces.dynamics import (
+    ArmJointPositionSpace,
+    ArmJointVelocitySpace,
+    GraspStateSpace,
+    GripperStateSpace,
+    LastActionSpace,
+)
+from rosnav_rl.spaces.observation_space.spaces.environment import (
+    TargetOrientationSpace,
+    TargetPositionSpace,
+)
 from rosnav_rl.spaces.observation_space.spaces.navigation import DistAngleToSubgoalSpace
 from rosnav_rl.spaces.observation_space.spaces.perception import LaserScanSpace, ReducedLaserScanSpace, RGBSpace
 
@@ -649,3 +659,52 @@ class EXTRACTOR_10(EXTRACTOR_5):
         img_feat = img_feat.reshape(n, c * img_feat.shape[-1])
         feats = [self.cnn(laser), img_feat, goal.flatten(1, 2), last_action.flatten(1, 2)]
         return self.fc(th.cat(feats, 1))
+
+
+class EXTRACTOR_ARM(RosnavBaseExtractor):
+    """MLP over the arm, gripper and target observations."""
+
+    REQUIRED_OBSERVATIONS = [
+        ArmJointPositionSpace,
+        ArmJointVelocitySpace,
+        GraspStateSpace,
+        GripperStateSpace,
+        TargetPositionSpace,
+        TargetOrientationSpace,
+    ]
+
+    def __init__(
+        self,
+        observation_space: gym.spaces.Dict,
+        features_dim: int = 128,
+        stack_size: int = 1,
+        *args: Any,
+        **kwargs: Any,
+    ) -> None:
+        self._features_dim = features_dim
+        self._stack_size = stack_size
+
+        self._keys = [obs.name for obs in self.REQUIRED_OBSERVATIONS]
+        missing = [key for key in self._keys if key not in observation_space.spaces]
+        if missing:
+            raise KeyError(f"EXTRACTOR_ARM requires {missing}; available: {sorted(observation_space.spaces)}")
+
+        self._obs_sizes = {key: space_shape(observation_space[key])[-1] for key in self._keys}
+        self._input_dim = sum(self._obs_sizes.values()) * stack_size
+
+        super().__init__(
+            observation_space=observation_space,
+            features_dim=features_dim,
+            stack_size=stack_size,
+        )
+
+    def _setup_network(self):
+        self.net = nn.Sequential(
+            nn.Linear(self._input_dim, self._features_dim),
+            nn.ReLU(),
+            nn.Linear(self._features_dim, self._features_dim),
+            nn.ReLU(),
+        )
+
+    def forward(self, observations: TensorDict) -> th.Tensor:
+        return self.net(th.cat([observations[key].flatten(1) for key in self._keys], dim=1))

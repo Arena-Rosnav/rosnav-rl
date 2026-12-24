@@ -87,7 +87,9 @@ DataSource (ABC)
 │   ├── PathCollector               nav_msgs/Path → NavigationPath
 │   ├── ImageColorCollector         sensor_msgs/Image → ImageData
 │   ├── PeopleCollector             people_msgs/People → PedestrianDetections
-│   └── ArenaPedestrianCollector    arena_people_msgs → ArenaPedestrianDetections
+│   ├── ArenaPedestrianCollector    arena_people_msgs → ArenaPedestrianDetections
+│   ├── StampedPoseCollector        geometry_msgs/PoseStamped → StampedPose (by class name only)
+│   └── StringCollector             std_msgs/String → str
 └── Generator[OutputType]
     ├── RobotPoseTFGenerator                    TF tree → Pose2D
     ├── GoalLocationInRobotFrameGenerator       → RobotRelativePosition
@@ -102,6 +104,7 @@ DataSource (ABC)
     ├── PedestrianDistanceGenerator             → PedestrianTypeMinDistances
     ├── PedestrianTypeGenerator                 → PedestrianTypeArray
     ├── PedestrianSocialStateGenerator          → PedestrianSocialStates
+    ├── ManipulationTargetGenerator             target_pose, target_name → ManipulationTarget (map frame)
     └── Arena* variants (ArenaPedestrian…)
 ```
 

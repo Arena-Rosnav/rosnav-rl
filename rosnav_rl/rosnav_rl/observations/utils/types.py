@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import Annotated
 
 import arena_people_msgs.msg as arena_people_msgs
+import geometry_msgs.msg as geometry_msgs
 import numpy as np
 import people_msgs.msg as people_msgs
 
@@ -689,6 +690,10 @@ class GraspState:
     def grasping(self) -> bool:
         return bool(self.other)
 
+    def holds(self, name: str) -> bool:
+        """Whether the object is grasped, a contact naming it plain or under a namespace such as env_0/."""
+        return any(other == name or other.endswith(f"/{name}") for other in self.other)
+
 
 GraspStateSpec = Annotated[
     GraspState,
@@ -705,6 +710,51 @@ GraspStateSpec = Annotated[
 def is_untracked_pose(pose: Pose3D) -> bool:
     """True for the zero pose a TF pose generator holds before its frame exists."""
     return bool(np.linalg.norm(pose[:3]) < 1e-6)
+
+
+StampedPose = Annotated[
+    geometry_msgs.PoseStamped,
+    DataSpec(
+        description="3D pose in the frame its header names, a zero stamp for the latest transform of that frame",
+        source="geometry_msgs/PoseStamped topic",
+        constraints="empty frame_id means no pose",
+    ),
+]
+
+TargetName = Annotated[
+    str,
+    DataSpec(
+        description="Name of the object to manipulate, read by the reward units",
+        source="std_msgs/String topic",
+        constraints="empty means unnamed",
+        example="target_cube",
+    ),
+]
+
+
+@dataclass(frozen=True)
+class ManipulationTarget:
+    """A manipulation target, each field None while unknown."""
+
+    target_object_name: str | None = None
+    target_object_pose: Pose3D | None = None
+
+
+ManipulationTargetSpec = Annotated[
+    ManipulationTarget,
+    DataSpec(
+        description="Manipulation target with its name and live pose in the map frame",
+        shape="scalar dataclass; target_object_pose shape (7,)",
+        units="pose: m, m, m, quaternion x, quaternion y, quaternion z, quaternion w",
+        source="target pose and name topics plus TF map -> pose frame",
+        constraints="target_object_pose None without a target or while its frame is not in TF",
+        example=(
+            "ManipulationTarget("
+            "target_object_name='target_cube', "
+            "target_object_pose=array([1.0, 0.5, 0.8, 0.0, 0.0, 0.0, 1.0], dtype=float32))"
+        ),
+    ),
+]
 
 
 # Export all type annotations for easy importing
@@ -765,4 +815,8 @@ __all__ = [
     "ContactDataSpec",
     "GraspState",
     "GraspStateSpec",
+    "StampedPose",
+    "TargetName",
+    "ManipulationTarget",
+    "ManipulationTargetSpec",
 ]

@@ -160,6 +160,51 @@ class AgentParameters(BaseModel, frozen=True):
     )
 
     # ------------------------------------------------------------------
+    # Arm joint bounds
+    # Used by: ArmJointPositionSpace, ArmJointVelocitySpace
+    # ------------------------------------------------------------------
+
+    arm_joint_names: list[str] = Field(
+        default_factory=list,
+        description="Arm joint order, matching position_limits and velocity_limits.",
+    )
+    arm_position_limits: list[tuple[float, float]] = Field(
+        default_factory=list,
+        description="(min, max) joint position per arm joint (rad).",
+    )
+    arm_velocity_limits: list[float] = Field(
+        default_factory=list,
+        description="Max absolute joint velocity per arm joint (rad/s).",
+    )
+
+    # ------------------------------------------------------------------
+    # Maximum arm reach
+    # Used by: TargetPositionSpace
+    # ------------------------------------------------------------------
+
+    max_reach: float = Field(
+        default=0.85,
+        description=(
+            "Tool-to-target distance scale (m): TargetPositionSpace outputs direction * tanh(d / max_reach). "
+            "Set to the diagonal of the arm's workspace box at training time."
+        ),
+    )
+
+    # ------------------------------------------------------------------
+    # Gripper position bounds + max effort
+    # Used by: GripperStateSpace
+    # ------------------------------------------------------------------
+
+    gripper_positions: dict[str, float] = Field(
+        default_factory=lambda: {"open": 0.05, "close": 0.0},
+        description="Gripper joint positions at fully open / closed (m).",
+    )
+    gripper_max_effort: float = Field(
+        default=5.0,
+        description="Maximum gripper effort for effort normalization (N).",
+    )
+
+    # ------------------------------------------------------------------
     # Pedestrian / social-state configuration
     # Used by: PedestrianObservationSpace
     # ------------------------------------------------------------------

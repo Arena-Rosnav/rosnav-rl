@@ -78,6 +78,8 @@ class ObservationFactory:
             if not (inspect.isclass(obj) and issubclass(obj, Collector) and obj is not Collector):
                 continue
             self._collectors[name] = obj
+            if not obj.resolves_message_type:
+                continue
 
             key = _ros_msg_type_string(obj.message_type)  # pyright: ignore[reportGeneralTypeIssues]
             if key in self._msg_type_to_collector:

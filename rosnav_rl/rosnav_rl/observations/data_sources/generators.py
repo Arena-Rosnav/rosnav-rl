@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any, cast
 from warnings import warn
 
 import arena_people_msgs.msg as arena_people_msgs
+import geometry_msgs.msg as geometry_msgs
 import numpy as np
 import people_msgs.msg as people_msgs
 import rclpy
@@ -49,6 +50,8 @@ from ..utils.types import (
     GoalLocation,
     GraspState,
     LidarRanges,
+    ManipulationTarget,
+    ManipulationTargetSpec,
     PedestrianDetections,
     PedestrianDistances,
     PedestrianRelativeLocations,
@@ -60,10 +63,13 @@ from ..utils.types import (
     PedestrianWorldLocations,
     Pose2D,
     Pose3D,
+    RelativePose3D,
     RobotRelativePosition,
     RobotVelocity,
     SafetyStatus,
+    StampedPose,
     SubgoalLocation,
+    TargetName,
     is_untracked_pose,
 )
 from .base import Generator
@@ -1329,13 +1335,15 @@ class GraspPointGenerator(Generator[Pose3D]):
         return self._last_pose
 
 
-class GraspDistanceAngleGenerator(Generator[DistanceAngleMetrics]):
-    """Distance and approach-angle error from the grasp point to the target."""
+class GripperTargetRelativePoseGenerator(Generator[RelativePose3D]):
+    """Target pose expressed in the grasp-point frame."""
 
     requires = {
         "grasp_point": Pose3D,
-        "target_pose": Pose3D,
+        "manipulation_target": ManipulationTargetSpec,
     }
+
+    NEUTRAL = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0], dtype=np.float32)
 
     def __init__(self, name: str, direction_epsilon: float = 0.05, **kwargs: Any):
         super().__init__(name, **kwargs)
@@ -1345,27 +1353,55 @@ class GraspDistanceAngleGenerator(Generator[DistanceAngleMetrics]):
     def _generate(
         self,
         grasp_point: Pose3D,
-        target_pose: Pose3D,
+        manipulation_target: ManipulationTarget,
         **kwargs: Any,
-    ) -> DistanceAngleMetrics:
+    ) -> RelativePose3D:
+        target_pose = None if manipulation_target is None else manipulation_target.target_object_pose
+        if target_pose is None:
+            self._last_direction = None
+            return self.NEUTRAL.copy()
+
+        inverse = R.from_quat(grasp_point[3:7]).inv()
+
         delta = target_pose[:3] - grasp_point[:3]
         distance = float(np.linalg.norm(delta))
 
         if distance > self._direction_epsilon:
             self._last_direction = delta / distance
+            position = inverse.apply(delta)
+        elif self._last_direction is not None:
+            position = inverse.apply(self._last_direction * distance)
+        else:
+            position = np.array([0.0, 0.0, distance], dtype=np.float32)
 
-        if self._last_direction is None:
+        orientation = (inverse * R.from_quat(target_pose[3:7])).as_quat()
+
+        return np.concatenate([position, orientation]).astype(np.float32)
+
+
+class GraspDistanceAngleGenerator(Generator[DistanceAngleMetrics]):
+    """Distance and approach-angle error from the grasp point to the target."""
+
+    requires = {
+        "gripper_target_relative_pose": RelativePose3D,
+    }
+
+    def _generate(
+        self,
+        gripper_target_relative_pose: RelativePose3D | None,
+        **kwargs: Any,
+    ) -> DistanceAngleMetrics:
+        if gripper_target_relative_pose is None:
+            return np.array([0.0, 0.0], dtype=np.float32)
+
+        position = gripper_target_relative_pose[:3]
+        distance = float(np.linalg.norm(position))
+
+        if distance < 1e-6:
             return np.array([distance, 0.0], dtype=np.float32)
 
-        tool_z = R.from_quat(grasp_point[3:7]).as_matrix()[:, 2]
-        direction = self._last_direction
-
-        error = float(
-            np.arctan2(
-                np.linalg.norm(np.cross(tool_z, direction)),
-                float(np.dot(tool_z, direction)),
-            )
-        )
+        direction = position / distance
+        error = float(np.arctan2(np.hypot(direction[0], direction[1]), direction[2]))
         return np.array([distance, error], dtype=np.float32)
 
 
@@ -1566,6 +1602,61 @@ class GraspStateGenerator(Generator[GraspState]):
         if not common:
             return GraspState()
         return GraspState(other=tuple(sorted(common)))
+
+
+class ManipulationTargetGenerator(Generator[ManipulationTarget]):
+    """Named target pose in target_frame: a zero stamp follows its frame live, any other stamp is resolved once."""
+
+    requires = {
+        "target_pose": StampedPose,
+        "target_name": TargetName,
+    }
+
+    def __init__(self, name: str, node: rclpy.Node | None = None, target_frame: str = "map", **kwargs: Any):
+        super().__init__(name, **kwargs)
+        if node is None:
+            raise ValueError("ManipulationTargetGenerator requires a ROS 2 node.")
+
+        self._target_frame = target_frame
+        self._tf_buffer = tf2_ros.Buffer(node=node)
+        self._tf_listener = tf2_ros.TransformListener(self._tf_buffer, node)
+        self._resolved_msg: geometry_msgs.PoseStamped | None = None
+        self._resolved_pose: Pose3D | None = None
+
+    def _resolve(self, stamped: geometry_msgs.PoseStamped) -> Pose3D | None:
+        if stamped is self._resolved_msg:
+            return self._resolved_pose
+        pose = self._in_target_frame(stamped)
+        if pose is not None and rclpy.time.Time.from_msg(stamped.header.stamp).nanoseconds:
+            self._resolved_msg, self._resolved_pose = stamped, pose
+        return pose
+
+    def _in_target_frame(self, stamped: geometry_msgs.PoseStamped) -> Pose3D | None:
+        if not stamped.header.frame_id:
+            return None
+        p, q = stamped.pose.position, stamped.pose.orientation
+        position, rotation = np.array([p.x, p.y, p.z]), R.from_quat([q.x, q.y, q.z, q.w])
+        if stamped.header.frame_id != self._target_frame:
+            try:
+                transform = self._tf_buffer.lookup_transform(
+                    self._target_frame,
+                    stamped.header.frame_id,
+                    rclpy.time.Time.from_msg(stamped.header.stamp),
+                    timeout=rclpy.duration.Duration(seconds=0.0),
+                ).transform
+            except tf2_ros.TransformException:
+                return None
+            t, r = transform.translation, transform.rotation
+            frame_rotation = R.from_quat([r.x, r.y, r.z, r.w])
+            position = frame_rotation.apply(position) + np.array([t.x, t.y, t.z])
+            rotation = frame_rotation * rotation
+        return np.concatenate([position, rotation.as_quat()]).astype(np.float32)
+
+    def _generate(self, target_pose: geometry_msgs.PoseStamped, target_name: str, **kwargs: Any) -> ManipulationTarget:
+        return ManipulationTarget(
+            target_object_name=target_name or None,
+            target_object_pose=self._resolve(target_pose),
+        )
 
 
 class CrowdReachabilityGenerator(Generator[CrowdReachability]):

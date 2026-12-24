@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 import rclpy
 from arena_people_msgs.msg import Pedestrian, PedestrianFrame
-from geometry_msgs.msg import Point, Pose, TransformStamped, Twist, Vector3
+from geometry_msgs.msg import Point, Pose, PoseStamped, Quaternion, TransformStamped, Twist, Vector3
 from people_msgs.msg import People, Person
 from rclpy.node import Node
 from tf_transformations import quaternion_from_euler
@@ -24,9 +24,14 @@ from rosnav_rl.observations.data_sources.generators import (
     PedestrianSocialStateGenerator,
     PedestrianTypeGenerator,
     RobotPoseTFGenerator,
+    ManipulationTargetGenerator,
 )
 from rosnav_rl.observations.utils.pose import Pose2DType
-from rosnav_rl.observations.utils.types import ContactData, GraspState
+from rosnav_rl.observations.utils.types import (
+    ContactData,
+    GraspState,
+    ManipulationTarget,
+)
 
 PARAMS = AgentParameters()
 
@@ -394,3 +399,62 @@ def test_grasp_state_is_empty_when_the_first_transform_lookup_fails(node):
     contacts = {"left_fingertip_contact": ContactData(), "right_fingertip_contact": ContactData()}
 
     assert gen.get_observation(contacts) == GraspState()
+
+
+def stamped_pose(frame, x=0.0, y=0.0, z=0.0, yaw=0.0, sec=0):
+    qx, qy, qz, qw = quaternion_from_euler(0.0, 0.0, yaw)
+    msg = PoseStamped(pose=Pose(position=Point(x=x, y=y, z=z), orientation=Quaternion(x=qx, y=qy, z=qz, w=qw)))
+    msg.header.frame_id = frame
+    msg.header.stamp.sec = sec
+    return msg
+
+
+def test_manipulation_target_follows_the_frame_of_an_unstamped_pose(node):
+    gen = ManipulationTargetGenerator(name="manipulation_target", node=node)
+    pose = stamped_pose("env_0/cube")
+    gen._tf_buffer.set_transform(pose3d_transform("map", "env_0/cube", 1.0, 2.0, 0.8), "test")
+    picked = gen._generate(pose, "cube")
+    gen._tf_buffer.set_transform(pose3d_transform("map", "env_0/cube", 1.0, 2.0, 1.2), "test2")
+    lifted = gen._generate(pose, "cube")
+
+    assert picked.target_object_name == "cube"
+    np.testing.assert_allclose(picked.target_object_pose, [1.0, 2.0, 0.8, 0.0, 0.0, 0.0, 1.0], atol=1e-6)
+    assert lifted.target_object_pose[2] == pytest.approx(1.2)
+
+
+def test_manipulation_target_moves_an_offset_pose_through_a_turned_frame(node):
+    gen = ManipulationTargetGenerator(name="manipulation_target", node=node)
+    gen._tf_buffer.set_transform(transform("map", "camera", 1.0, 2.0, np.pi / 2), "test")
+
+    pose = gen._generate(stamped_pose("camera", x=0.5, z=0.3, yaw=np.pi / 2), "").target_object_pose
+
+    np.testing.assert_allclose(pose[:3], [1.0, 2.5, 0.3], atol=1e-6)
+    np.testing.assert_allclose(np.abs(pose[3:]), [0.0, 0.0, 1.0, 0.0], atol=1e-6)
+
+
+def test_manipulation_target_keeps_a_stamped_pose_after_its_transform_expired(node):
+    gen = ManipulationTargetGenerator(name="manipulation_target", node=node)
+    seen = transform("map", "camera", 1.0, 2.0, 0.0)
+    seen.header.stamp.sec = 5
+    gen._tf_buffer.set_transform(seen, "test")
+    detection = stamped_pose("camera", x=0.5, sec=5)
+    first = gen._generate(detection, "cube").target_object_pose
+    gen._tf_buffer.clear()
+
+    np.testing.assert_allclose(gen._generate(detection, "cube").target_object_pose, first)
+
+
+def test_manipulation_target_takes_a_map_pose_without_tf_or_name(node):
+    gen = ManipulationTargetGenerator(name="manipulation_target", node=node)
+
+    target = gen._generate(stamped_pose("map", x=1.0, y=2.0, z=0.8), "")
+
+    assert target.target_object_name is None
+    np.testing.assert_allclose(target.target_object_pose, [1.0, 2.0, 0.8, 0.0, 0.0, 0.0, 1.0], atol=1e-6)
+
+
+def test_manipulation_target_has_no_pose_without_a_frame_or_its_transform(node):
+    gen = ManipulationTargetGenerator(name="manipulation_target", node=node)
+
+    assert gen._generate(stamped_pose(""), "") == ManipulationTarget()
+    assert gen._generate(stamped_pose("env_0/cube"), "cube") == ManipulationTarget(target_object_name="cube")

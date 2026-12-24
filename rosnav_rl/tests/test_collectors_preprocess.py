@@ -9,7 +9,9 @@ from geometry_msgs.msg import Point, Pose, PoseStamped, Quaternion, Twist, Vecto
 from nav2_msgs.msg import CollisionMonitorState
 from nav_msgs.msg import Odometry, Path
 from people_msgs.msg import People, Person
+from rclpy.qos import DurabilityPolicy
 from sensor_msgs.msg import Image, LaserScan
+from std_msgs.msg import String
 from tf_transformations import quaternion_from_euler
 from trajectory_msgs.msg import JointTrajectoryPoint
 
@@ -24,8 +26,10 @@ from rosnav_rl.observations.data_sources.collectors import (
     PathCollector,
     PeopleCollector,
     PoseStampedCollector,
+    StringCollector,
     TwistCollector,
 )
+from rosnav_rl.observations.factory.factory import ObservationFactory
 
 
 def yawed_pose(x, y, yaw):
@@ -211,3 +215,38 @@ def test_gripper_state_reads_the_action_feedback_message():
 
     assert collector.message_type is GripperCommand.Impl.FeedbackMessage
     assert collector.get_observation() == {"position": 0.25, "effort": 4.0, "stalled": True, "reached_goal": False}
+
+
+def test_stamped_pose_keeps_its_frame_and_stays_apart_from_the_planar_message_type():
+    config = {
+        "datasources": {
+            "goal_pose": {"type": "geometry_msgs/PoseStamped", "params": {"topic": "goal_pose"}},
+            "target_pose": {"type": "StampedPoseCollector", "params": {"topic": "target/pose"}},
+        }
+    }
+    sources = ObservationFactory().create_data_sources(config)
+    assert isinstance(sources["goal_pose"], PoseStampedCollector)
+
+    collector = sources["target_pose"]
+    assert collector.get_observation().header.frame_id == ""
+
+    msg = PoseStamped(pose=yawed_pose(1.0, 2.0, 0.5))
+    msg.header.frame_id = "wrist_camera"
+    collector.update(msg)
+
+    assert collector.get_observation() == msg
+
+
+def test_string_reads_the_text():
+    collector = StringCollector("target_name", topic="target/name")
+    assert collector.get_observation() == ""
+
+    collector.update(String(data="target_cube"))
+
+    assert collector.get_observation() == "target_cube"
+
+
+def test_transient_local_collector_subscribes_latched():
+    assert StringCollector("target_name", topic="target/name").qos_profile is None
+    latched = StringCollector("target_name", topic="target/name", transient_local=True)
+    assert latched.qos_profile.durability == DurabilityPolicy.TRANSIENT_LOCAL

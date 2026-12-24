@@ -13,7 +13,7 @@ from typing import Any, get_args, get_origin
 
 from rclpy.clock import Clock, ClockType
 from rclpy.node import Node
-from rclpy.qos import QoSProfile
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rclpy.time import Time
 
 from rosnav_rl.utils.logging import ComponentType, ErrorReportingMixin
@@ -61,6 +61,7 @@ class Collector[RosMessageType, ProcessedDataType](DataSource, ErrorReportingMix
         topic (str): ROS topic to subscribe to.
         node: Optional ROS node for time and subscription management.
         up_to_date_required (bool): Whether fresh data is required (default: False).
+        transient_local (bool): Subscribe for the last message a latched publisher sent (default: False).
         **kwargs: Additional keyword arguments.
 
     Methods:
@@ -106,6 +107,7 @@ class Collector[RosMessageType, ProcessedDataType](DataSource, ErrorReportingMix
     timeout: float = 0.1
     fallback_value: ProcessedDataType | None = None
     up_to_date_required: bool = False  # Whether this collector requires fresh data
+    resolves_message_type: bool = True  # Whether a 'pkg/Msg' type in the config may name this collector
 
     def __init_subclass__(cls, **kwargs: Any):
         """Automatically extract generic type parameters and set class variables."""
@@ -124,6 +126,7 @@ class Collector[RosMessageType, ProcessedDataType](DataSource, ErrorReportingMix
         topic: str,
         node: Node | None = None,
         up_to_date_required: bool = False,
+        transient_local: bool = False,
         **kwargs: Any,
     ):
         super().__init__(name, **kwargs)
@@ -141,7 +144,11 @@ class Collector[RosMessageType, ProcessedDataType](DataSource, ErrorReportingMix
         )
         self._stale: bool = True
         self._timestamp: Time | None = None
-        self._qos_profile: QoSProfile | int | None = None
+        self._qos_profile: QoSProfile | int | None = (
+            QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+            if transient_local
+            else None
+        )
         self._latest_msg: RosMessageType | None = self.message_type()
 
         # Health tracking

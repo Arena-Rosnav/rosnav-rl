@@ -17,6 +17,7 @@ import numpy as np
 import people_msgs.msg as people_msgs
 import ros_gz_interfaces.msg as ros_gz_interfaces
 import sensor_msgs.msg as sensor_msgs
+import std_msgs.msg as std_msgs
 import trajectory_msgs.msg as trajectory_msgs
 from rclpy.node import Node
 
@@ -320,3 +321,19 @@ class ContactCollector(Collector[ros_gz_interfaces.Contacts, ContactData]):
         if self._clock is not None and self.age > self.expiry:
             return ContactData()
         return self._value if self._value is not None else ContactData()
+
+
+class StampedPoseCollector(Collector[geometry_msgs.PoseStamped, geometry_msgs.PoseStamped]):
+    """Collects a 3D pose with the frame and stamp it is given in."""
+
+    resolves_message_type = False
+
+    def _preprocess(self, msg: geometry_msgs.PoseStamped) -> geometry_msgs.PoseStamped:
+        return msg
+
+
+class StringCollector(Collector[std_msgs.String, str]):
+    """Collects a string."""
+
+    def _preprocess(self, msg: std_msgs.String) -> str:
+        return msg.data

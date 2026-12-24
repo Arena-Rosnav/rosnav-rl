@@ -12,15 +12,15 @@ from rosnav_rl.observations.utils.types import (
     GraspState,
     GraspStateSpec,
     LidarRanges,
+    ManipulationTarget,
+    ManipulationTargetSpec,
     PedestrianRelativeLocations,
     PedestrianRelativeVelocities,
     PedestrianTypeMinDistances,
     Pose2D,
-    Pose3D,
     RobotActionVector,
     SafetyStatus,
     SubgoalRelativePosition,
-    is_untracked_pose,
 )
 
 from ..constants import DEFAULTS
@@ -2099,10 +2099,11 @@ class RewardLinearVelBoost(RewardUnit):
 
 @RewardUnitFactory.register("grasp")
 class RewardGraspSuccess(RewardUnit):
-    """Rewards grasping the target object."""
+    """Rewards grasping the active manipulation target object."""
 
     requires = {
         "grasp_state": GraspStateSpec,
+        "manipulation_target": ManipulationTargetSpec,
     }
 
     @check_params
@@ -2110,14 +2111,13 @@ class RewardGraspSuccess(RewardUnit):
         self,
         reward_function: RewardFunction,
         reward: float = DEFAULTS.GRASP.REWARD,
-        target: str = DEFAULTS.MANIPULATION.TARGET,
         _on_safe_dist_violation: bool = DEFAULTS.GRASP._ON_SAFE_DIST_VIOLATION,
         *args: Any,
         **kwargs: Any,
     ) -> None:
         super().__init__(reward_function, _on_safe_dist_violation, *args, **kwargs)
         self._reward = reward
-        self._target = target
+        self._target: str | None = None
         self._was_grasping = False
 
     def check_parameters(self) -> None:
@@ -2126,28 +2126,39 @@ class RewardGraspSuccess(RewardUnit):
 
     def __call__(
         self,
-        grasp_state: GraspStateSpec,
+        grasp_state: GraspState,
+        manipulation_target: ManipulationTarget,
         *args: Any,
         **kwargs: Any,
     ) -> None:
+        target = None if manipulation_target is None else manipulation_target.target_object_name
+        if not target:
+            self._target = None
+            self._was_grasping = False
+            return
 
-        grasping = grasp_state.grasping and self._target in grasp_state.other
+        if target != self._target:
+            self._target = target
+            self._was_grasping = False
+
+        grasping = grasp_state.holds(target)
 
         if grasping and not self._was_grasping:
             self.add_reward(self._reward)
         self._was_grasping = grasping
 
     def reset(self) -> None:
+        self._target = None
         self._was_grasping = False
 
 
 @RewardUnitFactory.register("object_retention")
 class RewardObjectRetention(RewardUnit):
-    """Penalizes losing the target after it was stably grasped."""
+    """Penalizes losing the manipulation target after it was stably grasped."""
 
     requires = {
         "grasp_state": GraspStateSpec,
-        "target_pose": Pose3D,
+        "manipulation_target": ManipulationTargetSpec,
     }
 
     DONE_INFO = {
@@ -2161,7 +2172,6 @@ class RewardObjectRetention(RewardUnit):
         self,
         reward_function: RewardFunction,
         reward: float = DEFAULTS.OBJECT_RETENTION.REWARD,
-        target: str = DEFAULTS.MANIPULATION.TARGET,
         acquire_steps: int = DEFAULTS.MANIPULATION.ACQUIRE_STEPS,
         drop_steps: int = DEFAULTS.MANIPULATION.DROP_STEPS,
         delivery_xy: tuple[float, float] = DEFAULTS.MANIPULATION.DELIVERY_XY,
@@ -2173,7 +2183,7 @@ class RewardObjectRetention(RewardUnit):
     ) -> None:
         super().__init__(reward_function, _on_safe_dist_violation, *args, **kwargs)
         self._reward = reward
-        self._target = target
+        self._target: str | None = None
         self._acquire_steps = max(1, int(acquire_steps))
         self._drop_steps = max(1, int(drop_steps))
         self._delivery_xy = delivery_xy
@@ -2192,11 +2202,19 @@ class RewardObjectRetention(RewardUnit):
 
     def reset(self) -> None:
         super().reset()
+        self._clear()
+
+    def _clear(self) -> None:
+        self._target = None
         self._held_steps = 0
         self._lost_steps = 0
         self._ever_grasped = False
 
-    def _at_delivery(self, target_pose: Pose3D) -> bool:
+    def _switch_target(self, target: str) -> None:
+        self._clear()
+        self._target = target
+
+    def _at_delivery(self, target_pose: np.ndarray) -> bool:
         dx = float(target_pose[0]) - float(self._delivery_xy[0])
         dy = float(target_pose[1]) - float(self._delivery_xy[1])
         return float(np.hypot(dx, dy)) <= self._delivery_radius
@@ -2204,11 +2222,18 @@ class RewardObjectRetention(RewardUnit):
     def __call__(
         self,
         grasp_state: GraspState,
-        target_pose: Pose3D,
+        manipulation_target: ManipulationTarget,
         *args: Any,
         **kwargs: Any,
     ) -> None:
-        if self._target in grasp_state.other:
+        target = None if manipulation_target is None else manipulation_target.target_object_name
+        if not target:
+            self._clear()
+            return
+        if target != self._target:
+            self._switch_target(target)
+
+        if grasp_state.holds(target):
             self._held_steps += 1
             self._lost_steps = 0
             if self._held_steps >= self._acquire_steps:
@@ -2218,6 +2243,10 @@ class RewardObjectRetention(RewardUnit):
         self._held_steps = 0
 
         if not self._ever_grasped:
+            return
+
+        target_pose = manipulation_target.target_object_pose
+        if target_pose is None:
             return
 
         if self._at_delivery(target_pose):
@@ -2236,11 +2265,11 @@ class RewardObjectRetention(RewardUnit):
 
 @RewardUnitFactory.register("delivery_success")
 class RewardDeliverySuccess(RewardUnit):
-    """Rewards successful delivery of a target object to a target location."""
+    """Rewards successful delivery of the manipulation target to a target location."""
 
     requires = {
         "grasp_state": GraspStateSpec,
-        "target_pose": Pose3D,
+        "manipulation_target": ManipulationTargetSpec,
     }
 
     DONE_INFO = {
@@ -2254,7 +2283,6 @@ class RewardDeliverySuccess(RewardUnit):
         self,
         reward_function: RewardFunction,
         reward: float = DEFAULTS.DELIVERY.REWARD,
-        target: str = DEFAULTS.MANIPULATION.TARGET,
         acquire_steps: int = DEFAULTS.MANIPULATION.ACQUIRE_STEPS,
         drop_steps: int = DEFAULTS.MANIPULATION.DROP_STEPS,
         delivery_xy: tuple[float, float] = DEFAULTS.MANIPULATION.DELIVERY_XY,
@@ -2265,7 +2293,7 @@ class RewardDeliverySuccess(RewardUnit):
     ) -> None:
         super().__init__(reward_function, _on_safe_dist_violation, *args, **kwargs)
         self._reward = reward
-        self._target = target
+        self._target: str | None = None
         self._acquire_steps = max(1, int(acquire_steps))
         self._drop_steps = max(1, int(drop_steps))
         self._delivery_xy = delivery_xy
@@ -2280,17 +2308,39 @@ class RewardDeliverySuccess(RewardUnit):
             self._report_warning(f"Delivery success reward should be positive. Current value: {self._reward}")
 
     def reset(self) -> None:
+        super().reset()
+        self._clear()
+
+    def _clear(self) -> None:
+        self._target = None
         self._held_steps = 0
         self._settled_steps = 0
         self._ever_grasped = False
 
-    def _at_delivery(self, target_pose: Pose3D) -> bool:
+    def _switch_target(self, target: str) -> None:
+        self._clear()
+        self._target = target
+
+    def _at_delivery(self, target_pose: np.ndarray) -> bool:
         dx = float(target_pose[0] - self._delivery_xy[0])
         dy = float(target_pose[1] - self._delivery_xy[1])
         return float(np.hypot(dx, dy)) <= self._delivery_radius
 
-    def __call__(self, grasp_state: GraspStateSpec, target_pose: Pose3D, *args: Any, **kwargs: Any) -> None:
-        if self._target in grasp_state.other:
+    def __call__(
+        self,
+        grasp_state: GraspState,
+        manipulation_target: ManipulationTarget,
+        *args: Any,
+        **kwargs: Any,
+    ) -> None:
+        target = None if manipulation_target is None else manipulation_target.target_object_name
+        if not target:
+            self._clear()
+            return
+        if target != self._target:
+            self._switch_target(target)
+
+        if grasp_state.holds(target):
             self._held_steps += 1
             self._settled_steps = 0
             if self._held_steps >= self._acquire_steps:
@@ -2299,7 +2349,8 @@ class RewardDeliverySuccess(RewardUnit):
 
         self._held_steps = 0
 
-        if not (self._ever_grasped and self._at_delivery(target_pose)):
+        target_pose = manipulation_target.target_object_pose
+        if not (self._ever_grasped and target_pose is not None and self._at_delivery(target_pose)):
             self._settled_steps = 0
             return
 
@@ -2315,7 +2366,7 @@ class RewardDeliverySuccess(RewardUnit):
 class RewardArmReach(RewardUnit):
     requires = {
         "grasp_dist_angle": DistanceAngleMetrics,
-        "target_pose": Pose3D,
+        "manipulation_target": ManipulationTargetSpec,
         "robot_pose": Pose2D,
         "grasp_state": GraspStateSpec,
     }
@@ -2327,7 +2378,6 @@ class RewardArmReach(RewardUnit):
         pos_factor: float = DEFAULTS.ARM_REACH.POS_FACTOR,
         neg_factor: float = DEFAULTS.ARM_REACH.NEG_FACTOR,
         orient_factor: float = DEFAULTS.ARM_REACH.ORIENT_FACTOR,
-        target: str = DEFAULTS.MANIPULATION.TARGET,
         reach_radius: float = DEFAULTS.ARM_REACH.REACH_RADIUS,
         reach_blend: float = DEFAULTS.ARM_REACH.REACH_BLEND,
         max_step_distance: float = DEFAULTS.ARM_REACH.MAX_STEP_DISTANCE,
@@ -2339,7 +2389,7 @@ class RewardArmReach(RewardUnit):
         self._pos_factor = pos_factor
         self._neg_factor = neg_factor
         self._orient_factor = orient_factor
-        self._target = target
+        self._target: str | None = None
         self._reach_radius = reach_radius
         self._reach_blend = reach_blend
         self._max_step_distance = max_step_distance
@@ -2348,7 +2398,7 @@ class RewardArmReach(RewardUnit):
         self._prev_a: float | None = None
         super().__init__(reward_function, _on_safe_dist_violation, *args, **kwargs)
 
-    def _get_coefficient(self, robot_pose: Pose2D, target_pose: Pose3D) -> float:
+    def _get_coefficient(self, robot_pose: Pose2D, target_pose: np.ndarray) -> float:
         d = float(np.linalg.norm(robot_pose[:2] - target_pose[:2]))
         return float(
             np.clip(
@@ -2365,17 +2415,31 @@ class RewardArmReach(RewardUnit):
             return self._neg_factor * delta
         return 0.0
 
+    def _clear_baseline(self) -> None:
+        self._prev_d = None
+        self._prev_a = None
+
     def __call__(
         self,
         grasp_dist_angle: DistanceAngleMetrics,
-        target_pose: Pose3D,
+        manipulation_target: ManipulationTarget,
         robot_pose: Pose2D,
-        grasp_state: GraspStateSpec,
+        grasp_state: GraspState,
         *args: Any,
         **kwargs: Any,
     ) -> None:
+        target = None if manipulation_target is None else manipulation_target.target_object_name
+        target_pose = None if manipulation_target is None else manipulation_target.target_object_pose
+        if not target or target_pose is None:
+            self._target = None
+            self._clear_baseline()
+            return
 
-        if self._target in grasp_state.other:
+        if target != self._target:
+            self._target = target
+            self._clear_baseline()
+
+        if grasp_state.holds(target):
             return
 
         d = float(grasp_dist_angle[0])
@@ -2396,16 +2460,16 @@ class RewardArmReach(RewardUnit):
         self.add_reward(self._get_coefficient(robot_pose, target_pose) * shaping)
 
     def reset(self) -> None:
-        self._prev_d = None
-        self._prev_a = None
+        self._target = None
+        self._clear_baseline()
 
 
 @RewardUnitFactory.register("object_lifted")
 class RewardObjectLifted(RewardUnit):
-    """Success when the grasped target rises above its spawn height and stays there."""
+    """Success when the grasped manipulation target rises above its spawn height and stays there."""
 
     requires = {
-        "target_pose": Pose3D,
+        "manipulation_target": ManipulationTargetSpec,
         "grasp_state": GraspStateSpec,
     }
 
@@ -2419,7 +2483,6 @@ class RewardObjectLifted(RewardUnit):
         lift_height: float = DEFAULTS.LIFT.HEIGHT,
         min_height: float = DEFAULTS.LIFT.MIN_HEIGHT,
         terminate: bool = DEFAULTS.LIFT.TERMINATE,
-        target: str = DEFAULTS.MANIPULATION.TARGET,
         acquire_steps: int = DEFAULTS.MANIPULATION.ACQUIRE_STEPS,
         lift_steps: int = DEFAULTS.LIFT.LIFT_STEPS,
         _on_safe_dist_violation: bool = DEFAULTS.LIFT._ON_SAFE_DIST_VIOLATION,
@@ -2431,7 +2494,7 @@ class RewardObjectLifted(RewardUnit):
         self._min_height = min_height
         self._lift_steps = lift_steps
         self._terminate = terminate
-        self._target = target
+        self._target: str | None = None
         self._acquire_steps = acquire_steps
         self._z0: float | None = None
         self._ever_grasped: bool = False
@@ -2442,24 +2505,46 @@ class RewardObjectLifted(RewardUnit):
 
     def reset(self) -> None:
         super().reset()
+        self._clear()
+
+    def _clear(self) -> None:
+        self._target = None
         self._z0 = None
         self._ever_grasped = False
         self._awarded = False
         self._held_steps = 0
         self._above = 0
 
-    def __call__(self, target_pose: Pose3D, grasp_state: GraspStateSpec, *args: Any, **kwargs: Any) -> None:
+    def _switch_target(self, target: str) -> None:
+        self._clear()
+        self._target = target
+
+    def __call__(
+        self,
+        manipulation_target: ManipulationTarget,
+        grasp_state: GraspState,
+        *args: Any,
+        **kwargs: Any,
+    ) -> None:
+        target = None if manipulation_target is None else manipulation_target.target_object_name
+        if not target:
+            self._clear()
+            return
+        if target != self._target:
+            self._switch_target(target)
 
         if self._awarded:
             return
 
+        target_pose = manipulation_target.target_object_pose
+        if target_pose is None:
+            return
+
         z = float(target_pose[2])
         if self._z0 is None:
-            if is_untracked_pose(target_pose):
-                return
             self._z0 = z
 
-        grasping = self._target in grasp_state.other
+        grasping = grasp_state.holds(target)
         if grasping:
             self._held_steps += 1
             if self._held_steps >= self._acquire_steps:

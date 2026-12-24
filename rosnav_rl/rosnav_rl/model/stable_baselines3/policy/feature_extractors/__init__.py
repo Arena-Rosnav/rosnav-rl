@@ -9,6 +9,7 @@ from .classic import (
     EXTRACTOR_8,
     EXTRACTOR_9,
     EXTRACTOR_10,
+    EXTRACTOR_ARM,
     EXTRACTOR_5_extended,
 )
 from .resnet import (
@@ -33,6 +34,7 @@ __all__ = [
     "EXTRACTOR_8",
     "EXTRACTOR_9",
     "EXTRACTOR_10",
+    "EXTRACTOR_ARM",
     "RESNET_MID_FUSION_EXTRACTOR_1",
     "RESNET_MID_FUSION_EXTRACTOR_2",
     "RESNET_MID_FUSION_EXTRACTOR_3",

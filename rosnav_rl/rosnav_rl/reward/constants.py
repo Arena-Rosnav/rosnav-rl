@@ -84,7 +84,6 @@ class DEFAULTS:
         _ON_SAFE_DIST_VIOLATION: bool = True
 
     class MANIPULATION:
-        TARGET: str = "target_cube"
         ACQUIRE_STEPS: int = 3
         DROP_STEPS: int = 3
         DELIVERY_XY: tuple[float, float] = (0.0, 0.0)

@@ -11,7 +11,7 @@ from rosnav_rl.spaces.observation_space.spaces.base_observation_space import (
 
 from ..agent_factory import AgentFactory
 from ..base_policy import StableBaselinesPolicyDescription
-from ..feature_extractors.classic import EXTRACTOR_5, EXTRACTOR_10, EXTRACTOR_5_extended
+from ..feature_extractors.classic import EXTRACTOR_5, EXTRACTOR_10, EXTRACTOR_ARM, EXTRACTOR_5_extended
 from ..feature_extractors.resnet.resnet import DRL_VO_ROSNAV_EXTRACTOR, DRL_VO_ROSNAV_SCALAR_EXTRACTOR
 from ..recurrent import PackedRecurrentPPO
 
@@ -369,6 +369,23 @@ class AGENT_7(StableBaselinesPolicyDescription):
         spaces.perception.RGBSpace,
     ]
     features_extractor_class = EXTRACTOR_10
+    features_extractor_kwargs = dict(features_dim=256)
+    net_arch = dict(pi=[64, 64], vf=[64, 64])
+    activation_fn = nn.ReLU
+
+
+@AgentFactory.register("AGENT_7_ARM")
+class AGENT_7_ARM(StableBaselinesPolicyDescription):
+    algorithm_class: type[BaseAlgorithm] = PPO
+    observation_spaces = [
+        spaces.dynamics.ArmJointPositionSpace,
+        spaces.dynamics.ArmJointVelocitySpace,
+        spaces.dynamics.GraspStateSpace,
+        spaces.dynamics.GripperStateSpace,
+        spaces.environment.TargetOrientationSpace,
+        spaces.environment.TargetPositionSpace,
+    ]
+    features_extractor_class = EXTRACTOR_ARM
     features_extractor_kwargs = dict(features_dim=256)
     net_arch = dict(pi=[64, 64], vf=[64, 64])
     activation_fn = nn.ReLU
