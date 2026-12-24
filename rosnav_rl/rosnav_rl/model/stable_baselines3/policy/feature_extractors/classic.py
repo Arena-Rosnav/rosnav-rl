@@ -685,7 +685,7 @@ class EXTRACTOR_ARM(RosnavBaseExtractor):
         self._stack_size = stack_size
 
         self._keys = [obs.name for obs in self.REQUIRED_OBSERVATIONS]
-        missing = [key for key in self._keys if key not in observation_space]
+        missing = [key for key in self._keys if key not in observation_space.spaces]
         if missing:
             raise KeyError(f"EXTRACTOR_ARM requires {missing}; available: {sorted(observation_space.spaces)}")
 

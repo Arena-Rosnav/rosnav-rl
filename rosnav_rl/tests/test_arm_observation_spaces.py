@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import math
 
+import gymnasium as gym
 import numpy as np
 import pytest
+import torch
 
 from rosnav_rl.model.stable_baselines3.policy.agent_factory import AgentFactory
 from rosnav_rl.model.stable_baselines3.policy.feature_extractors.classic import EXTRACTOR_ARM
@@ -143,3 +145,20 @@ def test_agent_7_arm_uses_the_arm_extractor_and_matching_observation_spaces():
     assert {space.__name__ for space in agent.observation_spaces} == {
         space.__name__ for space in EXTRACTOR_ARM.REQUIRED_OBSERVATIONS
     }
+
+
+@pytest.mark.parametrize("stack_size", [1, 3])
+def test_the_arm_extractor_reads_every_space_of_the_policy(stack_size):
+    sizes = dict(zip((space.name for space in EXTRACTOR_ARM.REQUIRED_OBSERVATIONS), (6, 6, 1, 4, 3, 3), strict=True))
+    shapes = {name: (size,) if stack_size == 1 else (stack_size, size) for name, size in sizes.items()}
+    observation_space = gym.spaces.Dict({name: gym.spaces.Box(-1.0, 1.0, shape) for name, shape in shapes.items()})
+
+    extractor = EXTRACTOR_ARM(observation_space, features_dim=16, stack_size=stack_size)
+    features = extractor({name: torch.zeros(2, *shape) for name, shape in shapes.items()})
+
+    assert features.shape == (2, 16)
+
+
+def test_the_arm_extractor_names_a_missing_space():
+    with pytest.raises(KeyError, match="GripperStateSpace"):
+        EXTRACTOR_ARM(gym.spaces.Dict({"ArmJointPositionSpace": gym.spaces.Box(-1.0, 1.0, (6,))}))
