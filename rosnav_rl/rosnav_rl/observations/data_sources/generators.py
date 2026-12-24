@@ -15,13 +15,13 @@ from typing import TYPE_CHECKING, Any, cast
 from warnings import warn
 
 import arena_people_msgs.msg as arena_people_msgs
+import geometry_msgs.msg as geometry_msgs
 import numpy as np
 import people_msgs.msg as people_msgs
 import rclpy
 import rclpy.duration
 import rclpy.time
 import tf2_ros
-from arena_runtime_msgs.msg import PhaseObject
 from scipy.spatial.transform import Rotation as R
 from tf_transformations import euler_from_quaternion
 
@@ -61,16 +61,15 @@ from ..utils.types import (
     PedestrianTypeArray,
     PedestrianTypeMinDistances,
     PedestrianWorldLocations,
-    PhaseObjectState,
     Pose2D,
     Pose3D,
     RelativePose3D,
     RobotRelativePosition,
     RobotVelocity,
     SafetyStatus,
+    StampedPose,
     SubgoalLocation,
-    TaskPhaseState,
-    TaskPhaseStateSpec,
+    TargetName,
     is_untracked_pose,
 )
 from .base import Generator
@@ -1606,101 +1605,57 @@ class GraspStateGenerator(Generator[GraspState]):
 
 
 class ManipulationTargetGenerator(Generator[ManipulationTarget]):
-    """Current or last manipulation target named by the task phase, with live map-frame pose.
-
-    Once an object is named it stays latched across later phases without a
-    target until a new object is named or the episode changes.
-    """
+    """Named target pose in target_frame: a zero stamp follows its frame live, any other stamp is resolved once."""
 
     requires = {
-        "task_phase": TaskPhaseStateSpec,
+        "target_pose": StampedPose,
+        "target_name": TargetName,
     }
 
-    KEYS = (
-        PhaseObject.KEY_OBJECT,
-        PhaseObject.KEY_FRAME,
-        PhaseObject.KEY_TARGET,
-    )
-
-    def __init__(
-        self,
-        name: str,
-        node: rclpy.Node | None = None,
-        target_frame: str = "map",
-        latch: bool = True,
-        keys: Sequence[str] | None = None,
-        **kwargs: Any,
-    ):
+    def __init__(self, name: str, node: rclpy.Node | None = None, target_frame: str = "map", **kwargs: Any):
         super().__init__(name, **kwargs)
         if node is None:
             raise ValueError("ManipulationTargetGenerator requires a ROS 2 node.")
 
         self._target_frame = target_frame
-        self._latch = latch
-        self._keys = tuple(self.KEYS if keys is None else keys)
         self._tf_buffer = tf2_ros.Buffer(node=node)
         self._tf_listener = tf2_ros.TransformListener(self._tf_buffer, node)
+        self._resolved_msg: geometry_msgs.PoseStamped | None = None
+        self._resolved_pose: Pose3D | None = None
 
-        self._episode: str | None = None
-        self._latched: PhaseObjectState | None = None
+    def _resolve(self, stamped: geometry_msgs.PoseStamped) -> Pose3D | None:
+        if stamped is self._resolved_msg:
+            return self._resolved_pose
+        pose = self._in_target_frame(stamped)
+        if pose is not None and rclpy.time.Time.from_msg(stamped.header.stamp).nanoseconds:
+            self._resolved_msg, self._resolved_pose = stamped, pose
+        return pose
 
-    def _select(self, task_phase: TaskPhaseState) -> PhaseObjectState | None:
-        if task_phase.phase is None or task_phase.phase < 0:
+    def _in_target_frame(self, stamped: geometry_msgs.PoseStamped) -> Pose3D | None:
+        if not stamped.header.frame_id:
             return None
-        by_key = {obj.key: obj for obj in task_phase.objects}
-        return next((by_key[key] for key in self._keys if key in by_key), None)
+        p, q = stamped.pose.position, stamped.pose.orientation
+        position, rotation = np.array([p.x, p.y, p.z]), R.from_quat([q.x, q.y, q.z, q.w])
+        if stamped.header.frame_id != self._target_frame:
+            try:
+                transform = self._tf_buffer.lookup_transform(
+                    self._target_frame,
+                    stamped.header.frame_id,
+                    rclpy.time.Time.from_msg(stamped.header.stamp),
+                    timeout=rclpy.duration.Duration(seconds=0.0),
+                ).transform
+            except tf2_ros.TransformException:
+                return None
+            t, r = transform.translation, transform.rotation
+            frame_rotation = R.from_quat([r.x, r.y, r.z, r.w])
+            position = frame_rotation.apply(position) + np.array([t.x, t.y, t.z])
+            rotation = frame_rotation * rotation
+        return np.concatenate([position, rotation.as_quat()]).astype(np.float32)
 
-    def _lookup_pose(self, frame: str) -> Pose3D | None:
-        if not frame:
-            return None
-        try:
-            transform = self._tf_buffer.lookup_transform(
-                self._target_frame,
-                frame,
-                rclpy.time.Time(),
-                timeout=rclpy.duration.Duration(seconds=0.0),
-            )
-        except tf2_ros.TransformException:
-            return None
-
-        p = transform.transform.translation
-        q = transform.transform.rotation
-        return np.array(
-            [p.x, p.y, p.z, q.x, q.y, q.z, q.w],
-            dtype=np.float32,
-        )
-
-    def _generate(
-        self,
-        task_phase: TaskPhaseState,
-        **kwargs: Any,
-    ) -> ManipulationTarget:
-        if task_phase is None:
-            raise ValueError("ManipulationTargetGenerator requires a TaskPhaseState, got None")
-
-        # clear latch on new episode
-        if task_phase.episode != self._episode:
-            self._episode = task_phase.episode
-            self._latched = None
-
-        obj = self._select(task_phase)
-        if obj is not None and obj.name:
-            self._latched = obj
-        elif not self._latch:
-            self._latched = None
-
-        if self._latched is None:
-            return ManipulationTarget()
-
+    def _generate(self, target_pose: geometry_msgs.PoseStamped, target_name: str, **kwargs: Any) -> ManipulationTarget:
         return ManipulationTarget(
-            target_object_name=self._latched.name,
-            target_object_pose=self._lookup_pose(self._latched.frame),
-            target_object_frame=self._latched.frame or None,
-            target_object_link=self._latched.link or None,
-            target_object_key=self._latched.key or None,
-            episode=task_phase.episode,
-            phase=task_phase.phase,
-            phase_kind=task_phase.kind,
+            target_object_name=target_name or None,
+            target_object_pose=self._resolve(target_pose),
         )
 
 

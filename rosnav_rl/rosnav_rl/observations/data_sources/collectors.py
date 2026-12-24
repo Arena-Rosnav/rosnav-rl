@@ -15,11 +15,10 @@ import nav2_msgs.msg as nav2_msgs
 import nav_msgs.msg as nav_msgs
 import numpy as np
 import people_msgs.msg as people_msgs
-import rclpy.qos
 import ros_gz_interfaces.msg as ros_gz_interfaces
 import sensor_msgs.msg as sensor_msgs
+import std_msgs.msg as std_msgs
 import trajectory_msgs.msg as trajectory_msgs
-from arena_runtime_msgs.msg import TaskPhase
 from rclpy.node import Node
 
 from ..utils.pose import Pose2DType, pose3d_to_pose2d
@@ -34,11 +33,9 @@ from ..utils.types import (
     LidarRanges,
     NavigationPath,
     PedestrianDetections,
-    PhaseObjectState,
     Pose2D,
     RobotVelocity,
     SafetyStatus,
-    TaskPhaseState,
 )
 from .base import Collector
 
@@ -326,31 +323,17 @@ class ContactCollector(Collector[ros_gz_interfaces.Contacts, ContactData]):
         return self._value if self._value is not None else ContactData()
 
 
-class TaskPhaseCollector(Collector[TaskPhase, TaskPhaseState]):
-    """Collects a robot's active task phase."""
+class StampedPoseCollector(Collector[geometry_msgs.PoseStamped, geometry_msgs.PoseStamped]):
+    """Collects a 3D pose with the frame and stamp it is given in."""
 
-    def __init__(self, name: str, topic: str = "task_phase", **kwargs: Any):
-        super().__init__(name, topic, **kwargs)
-        self.set_qos_profile(
-            rclpy.qos.QoSProfile(
-                depth=1,
-                reliability=rclpy.qos.ReliabilityPolicy.RELIABLE,
-                durability=rclpy.qos.DurabilityPolicy.TRANSIENT_LOCAL,
-            )
-        )
+    resolves_message_type = False
 
-    def _preprocess(self, msg: TaskPhase) -> TaskPhaseState:
-        return TaskPhaseState(
-            episode=msg.episode or None,
-            phase=int(msg.phase),
-            kind=msg.kind or None,
-            objects=tuple(
-                PhaseObjectState(
-                    key=obj.key,
-                    name=obj.name,
-                    link=obj.link,
-                    frame=obj.frame,
-                )
-                for obj in msg.objects
-            ),
-        )
+    def _preprocess(self, msg: geometry_msgs.PoseStamped) -> geometry_msgs.PoseStamped:
+        return msg
+
+
+class StringCollector(Collector[std_msgs.String, str]):
+    """Collects a string."""
+
+    def _preprocess(self, msg: std_msgs.String) -> str:
+        return msg.data

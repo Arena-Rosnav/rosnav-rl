@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import Annotated
 
 import arena_people_msgs.msg as arena_people_msgs
+import geometry_msgs.msg as geometry_msgs
 import numpy as np
 import people_msgs.msg as people_msgs
 
@@ -707,79 +708,46 @@ def is_untracked_pose(pose: Pose3D) -> bool:
     return bool(np.linalg.norm(pose[:3]) < 1e-6)
 
 
-@dataclass(frozen=True)
-class PhaseObjectState:
-    key: str
-    name: str
-    link: str = ""
-    frame: str = ""
-
-
-@dataclass(frozen=True)
-class TaskPhaseState:
-    episode: str | None = None
-    phase: int | None = None
-    kind: str | None = None
-    objects: tuple[PhaseObjectState, ...] = ()
-
-
-TaskPhaseStateSpec = Annotated[
-    TaskPhaseState,
+StampedPose = Annotated[
+    geometry_msgs.PoseStamped,
     DataSpec(
-        description="Active task phase and the objects it addresses",
-        shape="scalar dataclass; objects is a tuple of PhaseObjectState",
-        source="arena_runtime_msgs/TaskPhase collected from <robot_ns>/task_phase",
-        constraints="phase is -1 when no phase is active; objects preserves producer order and keys",
-        example=(
-            "TaskPhaseState("
-            "episode='7', phase=0, kind='grasp', "
-            "objects=(PhaseObjectState(key='object', name='target_cube', "
-            "frame='env_0/target_cube'),))"
-        ),
+        description="3D pose in the frame its header names, a zero stamp for the latest transform of that frame",
+        source="geometry_msgs/PoseStamped topic",
+        constraints="empty frame_id means no pose",
+    ),
+]
+
+TargetName = Annotated[
+    str,
+    DataSpec(
+        description="Name of the object to manipulate, read by the reward units",
+        source="std_msgs/String topic",
+        constraints="empty means unnamed",
+        example="target_cube",
     ),
 ]
 
 
 @dataclass(frozen=True)
 class ManipulationTarget:
-    """A manipulation target: authored object name plus live map-frame pose.
-
-    All fields are None when no target is available. A usable target has both
-    ``target_object_name`` and ``target_object_pose``; the pose is None while
-    its TF frame is not available yet.
-    """
+    """A manipulation target, each field None while unknown."""
 
     target_object_name: str | None = None
     target_object_pose: Pose3D | None = None
-
-    # Optional context
-    target_object_frame: str | None = None
-    target_object_link: str | None = None
-    target_object_key: str | None = None
-    episode: str | None = None
-    phase: int | None = None
-    phase_kind: str | None = None
-
-    @property
-    def has_target(self) -> bool:
-        """Whether both the target identity and its live pose are available."""
-        return self.target_object_name is not None and self.target_object_pose is not None
 
 
 ManipulationTargetSpec = Annotated[
     ManipulationTarget,
     DataSpec(
-        description="A manipulation target with authored name and live pose in the map frame",
+        description="Manipulation target with its name and live pose in the map frame",
         shape="scalar dataclass; target_object_pose shape (7,)",
         units="pose: m, m, m, quaternion x, quaternion y, quaternion z, quaternion w",
-        source="<robot_ns>/task_phase plus TF map -> PhaseObject.frame",
-        constraints="all fields None when no target is available; target_object_pose None while TF is unresolved",
+        source="target pose and name topics plus TF map -> pose frame",
+        constraints="target_object_pose None without a target or while its frame is not in TF",
         example=(
             "ManipulationTarget("
             "target_object_name='target_cube', "
-            "target_object_pose=array([1.0, 0.5, 0.8, 0.0, 0.0, 0.0, 1.0], dtype=float32), "
-            "target_object_frame='env_0/target_cube', "
-            "target_object_key='object', episode='7', phase=0, phase_kind='grasp')"
+            "target_object_pose=array([1.0, 0.5, 0.8, 0.0, 0.0, 0.0, 1.0], dtype=float32))"
         ),
     ),
 ]
@@ -843,8 +811,8 @@ __all__ = [
     "ContactDataSpec",
     "GraspState",
     "GraspStateSpec",
-    "PhaseObjectState",
-    "TaskPhaseState",
+    "StampedPose",
+    "TargetName",
     "ManipulationTarget",
     "ManipulationTargetSpec",
 ]

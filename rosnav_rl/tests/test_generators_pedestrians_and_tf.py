@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 import rclpy
 from arena_people_msgs.msg import Pedestrian, PedestrianFrame
-from geometry_msgs.msg import Point, Pose, TransformStamped, Twist, Vector3
+from geometry_msgs.msg import Point, Pose, PoseStamped, Quaternion, TransformStamped, Twist, Vector3
 from people_msgs.msg import People, Person
 from rclpy.node import Node
 from tf_transformations import quaternion_from_euler
@@ -31,8 +31,6 @@ from rosnav_rl.observations.utils.types import (
     ContactData,
     GraspState,
     ManipulationTarget,
-    PhaseObjectState,
-    TaskPhaseState,
 )
 
 PARAMS = AgentParameters()
@@ -403,95 +401,60 @@ def test_grasp_state_is_empty_when_the_first_transform_lookup_fails(node):
     assert gen.get_observation(contacts) == GraspState()
 
 
-def _target_phase(episode, phase, kind, *objects):
-    return TaskPhaseState(episode=episode, phase=phase, kind=kind, objects=tuple(objects))
+def stamped_pose(frame, x=0.0, y=0.0, z=0.0, yaw=0.0, sec=0):
+    qx, qy, qz, qw = quaternion_from_euler(0.0, 0.0, yaw)
+    msg = PoseStamped(pose=Pose(position=Point(x=x, y=y, z=z), orientation=Quaternion(x=qx, y=qy, z=qz, w=qw)))
+    msg.header.frame_id = frame
+    msg.header.stamp.sec = sec
+    return msg
 
 
-def _target_object(name, frame):
-    return PhaseObjectState(key="object", name=name, frame=frame)
-
-
-def test_manipulation_target_latches_across_phases_without_a_target(node):
+def test_manipulation_target_follows_the_frame_of_an_unstamped_pose(node):
     gen = ManipulationTargetGenerator(name="manipulation_target", node=node)
+    pose = stamped_pose("env_0/cube")
     gen._tf_buffer.set_transform(pose3d_transform("map", "env_0/cube", 1.0, 2.0, 0.8), "test")
-
-    picked = gen._generate(_target_phase("1", 0, "grasp", _target_object("cube", "env_0/cube")))
-    moved = gen._generate(_target_phase("1", 1, "goto"))
+    picked = gen._generate(pose, "cube")
+    gen._tf_buffer.set_transform(pose3d_transform("map", "env_0/cube", 1.0, 2.0, 1.2), "test2")
+    lifted = gen._generate(pose, "cube")
 
     assert picked.target_object_name == "cube"
-    assert moved.target_object_name == "cube"
-    np.testing.assert_allclose(
-        moved.target_object_pose,
-        [1.0, 2.0, 0.8, 0.0, 0.0, 0.0, 1.0],
-        atol=1e-6,
-    )
+    np.testing.assert_allclose(picked.target_object_pose, [1.0, 2.0, 0.8, 0.0, 0.0, 0.0, 1.0], atol=1e-6)
+    assert lifted.target_object_pose[2] == pytest.approx(1.2)
 
 
-def test_manipulation_target_refreshes_pose_while_latched(node):
+def test_manipulation_target_moves_an_offset_pose_through_a_turned_frame(node):
     gen = ManipulationTargetGenerator(name="manipulation_target", node=node)
-    gen._tf_buffer.set_transform(pose3d_transform("map", "env_0/cube", 1.0, 2.0, 0.8), "test")
-    gen._generate(_target_phase("1", 0, "grasp", _target_object("cube", "env_0/cube")))
+    gen._tf_buffer.set_transform(transform("map", "camera", 1.0, 2.0, np.pi / 2), "test")
 
-    gen._tf_buffer.set_transform(pose3d_transform("map", "env_0/cube", 1.0, 2.0, 1.2), "test2")
-    moved = gen._generate(_target_phase("1", 1, "goto"))
+    pose = gen._generate(stamped_pose("camera", x=0.5, z=0.3, yaw=np.pi / 2), "").target_object_pose
 
-    assert moved.target_object_pose[2] == pytest.approx(1.2)
+    np.testing.assert_allclose(pose[:3], [1.0, 2.5, 0.3], atol=1e-6)
+    np.testing.assert_allclose(np.abs(pose[3:]), [0.0, 0.0, 1.0, 0.0], atol=1e-6)
 
 
-def test_manipulation_target_switches_to_a_new_object(node):
+def test_manipulation_target_keeps_a_stamped_pose_after_its_transform_expired(node):
     gen = ManipulationTargetGenerator(name="manipulation_target", node=node)
-    gen._tf_buffer.set_transform(pose3d_transform("map", "env_0/cube", 1.0, 2.0, 0.8), "test")
-    gen._tf_buffer.set_transform(pose3d_transform("map", "env_0/ball", 3.0, 4.0, 0.6), "test")
-    gen._generate(_target_phase("1", 0, "grasp", _target_object("cube", "env_0/cube")))
-
-    switched = gen._generate(_target_phase("1", 1, "grasp", _target_object("ball", "env_0/ball")))
-
-    assert switched.target_object_name == "ball"
-    assert switched.target_object_pose[2] == pytest.approx(0.6)
-
-
-def test_manipulation_target_clears_on_episode_change(node):
-    gen = ManipulationTargetGenerator(name="manipulation_target", node=node)
-    gen._tf_buffer.set_transform(pose3d_transform("map", "env_0/cube", 1.0, 2.0, 0.8), "test")
-    gen._generate(_target_phase("1", 0, "grasp", _target_object("cube", "env_0/cube")))
-
-    cleared = gen._generate(TaskPhaseState(episode="2", phase=-1, kind=None))
-
-    assert cleared == ManipulationTarget()
-
-
-def test_manipulation_target_keeps_name_through_missing_tf(node):
-    gen = ManipulationTargetGenerator(name="manipulation_target", node=node)
-    gen._tf_buffer.set_transform(pose3d_transform("map", "env_0/cube", 1.0, 2.0, 0.8), "test")
-    gen._generate(_target_phase("1", 0, "grasp", _target_object("cube", "env_0/cube")))
+    seen = transform("map", "camera", 1.0, 2.0, 0.0)
+    seen.header.stamp.sec = 5
+    gen._tf_buffer.set_transform(seen, "test")
+    detection = stamped_pose("camera", x=0.5, sec=5)
+    first = gen._generate(detection, "cube").target_object_pose
     gen._tf_buffer.clear()
 
-    missing = gen._generate(_target_phase("1", 1, "goto"))
-
-    assert missing.target_object_name == "cube"
-    assert missing.target_object_pose is None
+    np.testing.assert_allclose(gen._generate(detection, "cube").target_object_pose, first)
 
 
-def test_manipulation_target_latch_can_be_disabled(node):
-    gen = ManipulationTargetGenerator(name="manipulation_target", node=node, latch=False)
-    gen._tf_buffer.set_transform(pose3d_transform("map", "env_0/cube", 1.0, 2.0, 0.8), "test")
-    gen._generate(_target_phase("1", 0, "grasp", _target_object("cube", "env_0/cube")))
-
-    assert gen._generate(_target_phase("1", 1, "goto")) == ManipulationTarget()
-
-
-def test_manipulation_target_is_empty_before_the_first_named_object(node):
+def test_manipulation_target_takes_a_map_pose_without_tf_or_name(node):
     gen = ManipulationTargetGenerator(name="manipulation_target", node=node)
 
-    idle = gen._generate(_target_phase("1", 0, "grasp"))
-    no_phase = gen._generate(TaskPhaseState(episode="1", phase=-1, kind=None))
+    target = gen._generate(stamped_pose("map", x=1.0, y=2.0, z=0.8), "")
 
-    assert idle == ManipulationTarget()
-    assert no_phase == ManipulationTarget()
+    assert target.target_object_name is None
+    np.testing.assert_allclose(target.target_object_pose, [1.0, 2.0, 0.8, 0.0, 0.0, 0.0, 1.0], atol=1e-6)
 
 
-def test_manipulation_target_rejects_a_missing_task_phase(node):
+def test_manipulation_target_has_no_pose_without_a_frame_or_its_transform(node):
     gen = ManipulationTargetGenerator(name="manipulation_target", node=node)
 
-    with pytest.raises(ValueError, match="requires a TaskPhaseState, got None"):
-        gen._generate(None)
+    assert gen._generate(stamped_pose(""), "") == ManipulationTarget()
+    assert gen._generate(stamped_pose("env_0/cube"), "cube") == ManipulationTarget(target_object_name="cube")
