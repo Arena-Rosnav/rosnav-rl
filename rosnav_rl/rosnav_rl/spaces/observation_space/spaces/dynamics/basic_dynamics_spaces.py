@@ -173,19 +173,16 @@ class SubgoalInRobotFrameSpace(BaseObservationSpace):
         return subgoal_in_robot_frame
 
 
-def _joint_vector(joint_states: JointStates, joint_names: list[str], type: str, space_name: str) -> np.ndarray:
-    missing = [names for names in joint_names if names not in joint_states]
+def _joint_vector(joint_states: JointStates, joint_names: list[str], key: str, space_name: str) -> np.ndarray:
+    missing = [name for name in joint_names if name not in joint_states]
     if missing:
         raise KeyError(f"{space_name}: joint_states is missing {missing}; got {sorted(joint_states)}")
-    return np.array([joint_states[joint_name][type] for joint_name in joint_names], dtype=np.float32)
+    return np.array([joint_states[joint_name][key] for joint_name in joint_names], dtype=np.float32)
 
 
 @SpaceFactory.register(auto_name=True, category=SpaceCategory.DYNAMICS)
 class ArmJointPositionSpace(BaseObservationSpace):
-    """Observation Space representing the joint positions of the robot arm.
-
-    This class defines a 1D observation space bounded by the arms joint position limits.
-    """
+    """Arm joint positions in rad, bounded by the joint position limits."""
 
     name = "ArmJointPositionSpace"
     requires = {"joint_states": JointStates}
@@ -202,42 +199,16 @@ class ArmJointPositionSpace(BaseObservationSpace):
         super().__init__(*args, **kwargs)
 
     def get_gym_space(self) -> spaces.Box:
-        """
-        Returns the Gym space for the arm joint position observation.
-
-        Returns:
-            spaces.Space: The Gym space for the arm joint position observation.
-        """
-        limits = np.asarray(self._limits, dtype=np.float32)  # (n, 2)
-        return spaces.Box(low=limits[:, 0], high=limits[:, 1], dtype=np.float32)
+        return spaces.Box(low=self._limits[:, 0], high=self._limits[:, 1], dtype=np.float32)
 
     @BaseObservationSpace.apply_normalization
     def encode_observation(self, joint_states: JointStates, *args: Any, **kwargs: Any) -> np.ndarray:
-        """Encodes the joint position observation.
-
-        Args:
-            joint_states: Arm joint state containing the current arm joint positions, velocities and efforts,
-                - dict[str, dict[str, float]],
-                - Units: rad, rad/s, N
-                - Example: "{"
-                            "'shoulder_pan_joint': {'position': 0.0, 'velocity': 0.01, 'effort': 1.2}, "
-                            "'elbow_joint': {'position': 1.57, 'velocity': 0.0, 'effort': 0.5}"
-                            "}"
-
-        Returns:
-            np.ndarray: Arm joint position state observation.
-                - Shape: (arm_dof,)
-                - Dtype: np.float32
-        """
         return _joint_vector(joint_states, self._joint_names, "position", self.name)
 
 
 @SpaceFactory.register(auto_name=True, category=SpaceCategory.DYNAMICS)
 class ArmJointVelocitySpace(BaseObservationSpace):
-    """Observation Space representing the joint velocity of the robot arm.
-
-    This class defines a 1D observation space bounded by the arms joint velocity limits.
-    """
+    """Arm joint velocities in rad/s, bounded by the joint velocity limits."""
 
     name = "ArmJointVelocitySpace"
     requires = {"joint_states": JointStates}
@@ -254,44 +225,16 @@ class ArmJointVelocitySpace(BaseObservationSpace):
         super().__init__(*args, **kwargs)
 
     def get_gym_space(self) -> spaces.Box:
-        """
-        Returns the Gym space for the arm joint velocity observation.
-
-        Returns:
-            spaces.Space: The Gym space for the arm joint velocity observation.
-        """
         return spaces.Box(low=-self._limits, high=self._limits, dtype=np.float32)
 
     @BaseObservationSpace.apply_normalization
     def encode_observation(self, joint_states: JointStates, *args: Any, **kwargs: Any) -> np.ndarray:
-        """Encodes the joint velocity observation.
-
-        Args:
-            joint_states: Arm joint state containing the current arm joint positions, velocities and efforts,
-                - dict[str, dict[str, float]],
-                - Units: rad, rad/s, N
-                - Example: "{"
-                            "'shoulder_pan_joint': {'position': 0.0, 'velocity': 0.01, 'effort': 1.2}, "
-                            "'elbow_joint': {'position': 1.57, 'velocity': 0.0, 'effort': 0.5}"
-                            "}"
-
-        Returns:
-            np.ndarray: Arm joint velocity state observation.
-                - Shape: (arm_dof,)
-                - Dtype: np.float32
-        """
         return _joint_vector(joint_states, self._joint_names, "velocity", self.name)
 
 
 @SpaceFactory.register(auto_name=True, category=SpaceCategory.DYNAMICS)
 class GripperStateSpace(BaseObservationSpace):
-    """Observation space representing the gripper state.
-
-    This class defines a 4D observation space containing the normalized gripper
-    opening, applied effort, stalled state, and goal-reached state. The opening
-    and effort values are normalized to the range [0, 1], while the boolean
-    states are represented as floating-point values.
-    """
+    """Gripper opening, effort, stalled and reached_goal, each in [0, 1]."""
 
     name = "GripperStateSpace"
     requires = {"gripper_state": GripperState}
@@ -309,33 +252,10 @@ class GripperStateSpace(BaseObservationSpace):
         super().__init__(*args, **kwargs)
 
     def get_gym_space(self) -> spaces.Box:
-        """Returns the Gym space for the gripper state observation.
-
-        Returns:
-            spaces.Box: A 4D continuous observation space with values in [0, 1].
-        """
         return spaces.Box(low=0.0, high=1.0, shape=(4,), dtype=np.float32)
 
     @BaseObservationSpace.apply_normalization
     def encode_observation(self, gripper_state: GripperState, *args: Any, **kwargs: Any) -> np.ndarray:
-        """Encodes the gripper state observation.
-
-        Args:
-            gripper_state: Gripper state containing the current position, applied effort,
-                stalled state, and goal-reached state.
-                - dict[str, float | bool]
-                - Units: Normalized opening and effort; dimensionless state indicators.
-                - Range: [0, 1] for all values.
-                - Order: [opening, effort, stalled, reached_goal]
-                - Example: "{'position': 0.085, 'effort': 5.0, 'stalled': False, 'reached_goal': True}"
-
-        Returns:
-            np.ndarray: (Normalized) Gripper state observation.
-                - Shape: (4,)
-                - Dtype: np.float32
-                - Range: [0, 1] for all values.
-                - Order: [opening, effort, stalled, reached_goal]
-        """
         opening = (gripper_state["position"] - self._closed) / self._span if self._span else 0.0
         effort = gripper_state["effort"] / self._max_effort if self._max_effort else 0.0
         return np.array(
@@ -351,33 +271,14 @@ class GripperStateSpace(BaseObservationSpace):
 
 @SpaceFactory.register(auto_name=True, category=SpaceCategory.DYNAMICS)
 class GraspStateSpace(BaseObservationSpace):
-    """Observation space representing the grasping state.
-
-    This class defines a 1D observation space representing whether the
-    gripper is grasping something as a boolean state.
-    """
+    """1 while the gripper grasps an object, else 0."""
 
     name = "GraspStateSpace"
     requires = {"grasp_state": GraspStateSpec}
 
     def get_gym_space(self) -> spaces.Box:
-        """Returns the Gym space for the grasp state observation.
-
-        Returns:
-            spaces.Box: A 1D observation space containing a boolean.
-        """
         return spaces.Box(low=0.0, high=1.0, shape=(1,), dtype=np.float32)
 
     @BaseObservationSpace.apply_normalization
     def encode_observation(self, grasp_state: GraspState, *args: Any, **kwargs: Any) -> np.ndarray:
-        """Encodes the grasping state observation
-
-        Args:
-            grasp_state: Tuple containing all grasped objects.
-
-        Returns:
-            np.ndarray: Grasp state observation.
-            - Shape: (1,)
-            - Dtype: np.float32
-        """
         return np.array([float(grasp_state.grasping)], dtype=np.float32)

@@ -56,11 +56,6 @@ def metric_generator() -> GraspDistanceAngleGenerator:
     return GraspDistanceAngleGenerator(name="grasp_dist_angle")
 
 
-# ---------------------------------------------------------------------------
-# GripperTargetRelativePoseGenerator
-# ---------------------------------------------------------------------------
-
-
 def test_position_is_the_target_offset_in_the_grasp_frame():
     result = relative(
         relative_generator(),
@@ -74,7 +69,6 @@ def test_position_is_the_target_offset_in_the_grasp_frame():
 
 
 def test_position_rotates_with_the_grasp_frame():
-    # Grasp frame turned +90 deg about z: world +x is the gripper's -y.
     result = relative(
         relative_generator(),
         pose((0.0, 0.0, 0.0), quat_axis("z", np.pi / 2)),
@@ -133,8 +127,6 @@ def test_epsilon_keeps_the_last_world_direction():
     far = relative(gen, pose((0.0, 0.0, 0.0)), pose((1.0, 0.0, 0.0)))
     np.testing.assert_allclose(far[:3], [1.0, 0.0, 0.0], atol=1e-6)
 
-    # Closer than epsilon and the gripper turned 90 deg: the remembered world +x
-    # direction must be re-expressed in the new grasp frame.
     near = relative(
         gen,
         pose((0.0, 0.0, 0.0), quat_axis("z", np.pi / 2)),
@@ -174,13 +166,7 @@ def test_missing_target_pose_clears_the_cached_approach_direction():
     np.testing.assert_allclose(near[:3], [0.0, 0.0, 0.01], atol=1e-6)
 
 
-# ---------------------------------------------------------------------------
-# GraspDistanceAngleGenerator
-# ---------------------------------------------------------------------------
-
-
 def test_distance_and_approach_angle_come_from_the_relative_pose():
-    # 3-4-5 triangle in x/y against z=0.5: distance sqrt(0.5), angle atan2(0.5, 0.5).
     rel = np.array([0.3, 0.4, 0.5, 0.0, 0.0, 0.0, 1.0], dtype=np.float32)
 
     result = metrics(metric_generator(), rel)

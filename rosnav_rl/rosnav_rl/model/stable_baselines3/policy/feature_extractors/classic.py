@@ -662,6 +662,8 @@ class EXTRACTOR_10(EXTRACTOR_5):
 
 
 class EXTRACTOR_ARM(RosnavBaseExtractor):
+    """MLP over the arm, gripper and target observations."""
+
     REQUIRED_OBSERVATIONS = [
         ArmJointPositionSpace,
         ArmJointVelocitySpace,
@@ -679,7 +681,6 @@ class EXTRACTOR_ARM(RosnavBaseExtractor):
         *args: Any,
         **kwargs: Any,
     ) -> None:
-
         self._features_dim = features_dim
         self._stack_size = stack_size
 
@@ -705,24 +706,5 @@ class EXTRACTOR_ARM(RosnavBaseExtractor):
             nn.ReLU(),
         )
 
-    def get_input(self, observations: TensorDict) -> tuple[th.Tensor, ...]:
-        if isinstance(observations, dict):
-            input = tuple(observations[key] for key in self._keys)
-        else:
-            raise ValueError("Invalid input type.")
-
-        return input
-
-    def process_input(self, *observations: th.Tensor) -> tuple[th.Tensor, ...]:
-        def add_time_dimension(obs: th.Tensor) -> th.Tensor:
-            if self._stack_size == 1:
-                return obs.unsqueeze(1)
-            return obs
-
-        return tuple([add_time_dimension(obs) for obs in observations])
-
     def forward(self, observations: TensorDict) -> th.Tensor:
-        processed_inputs = self.process_input(*self.get_input(observations))
-        flattened_inputs = [obs.flatten(1) for obs in processed_inputs]
-        concatenated = th.cat(flattened_inputs, dim=1)
-        return self.net(concatenated)
+        return self.net(th.cat([observations[key].flatten(1) for key in self._keys], dim=1))
