@@ -164,10 +164,6 @@ class AgentParameters(BaseModel, frozen=True):
     # Used by: ArmJointPositionSpace, ArmJointVelocitySpace
     # ------------------------------------------------------------------
 
-    arm_controller: str | None = Field(
-        default=None,
-        description="Controller of the arm the observation spaces describe. None when the robot has no arm.",
-    )
     arm_joint_names: list[str] = Field(
         default_factory=list,
         description="Arm joint order, matching position_limits and velocity_limits.",
@@ -189,9 +185,8 @@ class AgentParameters(BaseModel, frozen=True):
     max_reach: float = Field(
         default=0.85,
         description=(
-            "Tool-relative reach scale for target observation saturation (m). "
-            "TargetPositionSpace outputs direction * tanh(d / max_reach). "
-            "Tune against the arm; not derivable from the workspace box."
+            "Tool-to-target distance scale (m): TargetPositionSpace outputs direction * tanh(d / max_reach). "
+            "Set to the diagonal of the arm's workspace box at training time."
         ),
     )
 
