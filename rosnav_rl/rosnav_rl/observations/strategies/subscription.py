@@ -116,6 +116,7 @@ class SubscriptionManager:
             callback,
             qos_profile=qos_profile,
         )
+        collector.bind(self._node, topic)
         self._logger.debug(f"Subscribed to {topic} for collector '{name}'")
 
     def _setup_synchronized_collectors(
@@ -139,6 +140,7 @@ class SubscriptionManager:
                 qos_profile=qos_profile,
             )
             subscribers.append(subscriber)
+            collector.bind(self._node, topic)
             self._logger.debug(f"Preparing {topic} for synchronized collector '{name}'")
 
         self._message_filter_synchronizer = message_filters.ApproximateTimeSynchronizer(

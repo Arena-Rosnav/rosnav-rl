@@ -15,8 +15,8 @@ class DRLController : public nav2_core::Controller
 {
 public:
   void configure(
-    const rclcpp_lifecycle::LifecycleNode::WeakPtr & parent,
-    std::string name, std::shared_ptr<tf2_ros::Buffer> tf,
+    const nav2::LifecycleNode::WeakPtr & parent,
+    std::string name, nav2::TransformBuffer::SharedPtr tf,
     std::shared_ptr<nav2_costmap_2d::Costmap2DROS> costmap_ros) override;
   void cleanup() override;
   void activate() override;
@@ -24,8 +24,10 @@ public:
   geometry_msgs::msg::TwistStamped computeVelocityCommands(
     const geometry_msgs::msg::PoseStamped & pose,
     const geometry_msgs::msg::Twist & velocity,
-    nav2_core::GoalChecker * goal_checker) override;
-  void setPlan(const nav_msgs::msg::Path & path) override;
+    nav2_core::GoalChecker * goal_checker,
+    const nav_msgs::msg::Path & transformed_global_plan,
+    const geometry_msgs::msg::PoseStamped & global_goal) override;
+  void newPathReceived(const nav_msgs::msg::Path & raw_global_path) override;
   void setSpeedLimit(const double & speed_limit, const bool & percentage) override;
 
 protected:
@@ -33,7 +35,7 @@ protected:
 
   rclcpp_lifecycle::LifecycleNode::WeakPtr node_;
   std::string plugin_name_;
-  std::shared_ptr<tf2_ros::Buffer> tf_;
+  nav2::TransformBuffer::SharedPtr tf_;
   std::shared_ptr<nav2_costmap_2d::Costmap2DROS> costmap_ros_;
   rclcpp::Clock::SharedPtr clock_;
   rclcpp::Logger logger_ {rclcpp::get_logger("Rosnav_DRL_Controller")};

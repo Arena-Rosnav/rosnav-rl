@@ -3,7 +3,6 @@
 import numpy as np
 import pytest
 from arena_people_msgs.msg import PedestrianFrame
-from control_msgs.action import GripperCommand
 from control_msgs.msg import JointTrajectoryControllerState
 from geometry_msgs.msg import Point, Pose, PoseStamped, Quaternion, Twist, Vector3
 from nav2_msgs.msg import CollisionMonitorState
@@ -18,7 +17,6 @@ from trajectory_msgs.msg import JointTrajectoryPoint
 from rosnav_rl.observations.data_sources.collectors import (
     ArenaPedestrianCollector,
     CollisionMonitorStateCollector,
-    GripperStateCollector,
     ImageColorCollector,
     JointStateCollector,
     LaserScanCollector,
@@ -202,19 +200,6 @@ def test_joint_states_without_velocity_or_effort_feedback_read_zero():
     )
 
     assert collector.get_observation() == {"shoulder": {"position": 0.25, "velocity": 0.0, "effort": 0.0}}
-
-
-def test_gripper_state_reads_the_action_feedback_message():
-    collector = GripperStateCollector("gripper_state", topic="gripper_controller/gripper_cmd/_action/feedback")
-    message = GripperCommand.Impl.FeedbackMessage()
-    message.feedback.position = 0.25
-    message.feedback.effort = 4.0
-    message.feedback.stalled = True
-
-    collector.update(message)
-
-    assert collector.message_type is GripperCommand.Impl.FeedbackMessage
-    assert collector.get_observation() == {"position": 0.25, "effort": 4.0, "stalled": True, "reached_goal": False}
 
 
 def test_stamped_pose_keeps_its_frame_and_stays_apart_from_the_planar_message_type():

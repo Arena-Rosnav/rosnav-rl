@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Python Framework for Reinforcement Learning in Robotic Navigation based on ROS"
 authors = [{ name = "tuananhroman", email = "anh.maxiking@hotmail.de" }]
 readme = "README.md"
-requires-python = "==3.12.*"
+requires-python = ">=3.12"
 license = { text = "MIT" }
 dependencies = [
     "torch>=2.0.0",

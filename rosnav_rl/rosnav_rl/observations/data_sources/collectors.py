@@ -5,8 +5,10 @@ Collectors are data sources that subscribe to external sources (e.g., ROS topics
 and preprocess the raw data into a clean, usable format.
 """
 
+from functools import partial
 from typing import Any
 
+import action_msgs.msg as action_msgs
 import arena_people_msgs.msg as arena_people_msgs
 import control_msgs.action as control_actions
 import control_msgs.msg as control_msgs
@@ -19,7 +21,12 @@ import ros_gz_interfaces.msg as ros_gz_interfaces
 import sensor_msgs.msg as sensor_msgs
 import std_msgs.msg as std_msgs
 import trajectory_msgs.msg as trajectory_msgs
+import unique_identifier_msgs.msg as unique_identifier_msgs
+from rclpy.client import Client
 from rclpy.node import Node
+from rclpy.qos import qos_profile_action_status_default
+from rclpy.subscription import Subscription
+from rclpy.task import Future
 
 from ..utils.pose import Pose2DType, pose3d_to_pose2d
 from ..utils.types import (
@@ -61,7 +68,7 @@ class OdometryCollector(Collector[nav_msgs.Odometry, Pose2D]):
 
     def _preprocess(self, msg: nav_msgs.Odometry) -> Pose2D:
         pose3d: geometry_msgs.Pose = msg.pose.pose
-        pose2d: geometry_msgs.Pose2D = pose3d_to_pose2d(pose3d)
+        pose2d = pose3d_to_pose2d(pose3d)
         return np.array((pose2d.x, pose2d.y, pose2d.theta), dtype=Pose2DType)
 
 
@@ -72,7 +79,7 @@ class PoseStampedCollector(Collector[geometry_msgs.PoseStamped, Pose2D]):
 
     def _preprocess(self, msg: geometry_msgs.PoseStamped) -> Pose2D:
         pose3d: geometry_msgs.Pose = msg.pose
-        pose2d: geometry_msgs.Pose2D = pose3d_to_pose2d(pose3d)
+        pose2d = pose3d_to_pose2d(pose3d)
         return np.array((pose2d.x, pose2d.y, pose2d.theta), dtype=Pose2DType)
 
 
@@ -238,16 +245,96 @@ class JointTrajectoryCollector(Collector[trajectory_msgs.JointTrajectory, ArmAct
         return positions, tfs
 
 
-class GripperStateCollector(Collector[control_actions.GripperCommand.Impl.FeedbackMessage, GripperState]):
-    """Collects gripper state from the gripper action feedback topic."""
+class GripperStateCollector(Collector[control_actions.ParallelGripperCommand.Impl.FeedbackMessage, GripperState]):
+    """Collects gripper state from the feedback, status and result of the gripper action."""
 
-    def _preprocess(self, msg: control_actions.GripperCommand.Impl.FeedbackMessage) -> GripperState:
-        feedback = msg.feedback
+    _FINISHED = (
+        action_msgs.GoalStatus.STATUS_SUCCEEDED,
+        action_msgs.GoalStatus.STATUS_ABORTED,
+        action_msgs.GoalStatus.STATUS_CANCELED,
+    )
+
+    def __init__(self, *args: Any, **kwargs: Any):
+        self._goal_id: bytes | None = None
+        self._result_requested = False
+        self._stalled = False
+        self._reached_goal = False
+        self._result_client: Client | None = None
+        self._status_subscription: Subscription | None = None
+        super().__init__(*args, **kwargs)
+
+    def bind(self, node: Node, topic: str) -> None:
+        action = topic.removesuffix("/feedback")
+        self._result_client = node.create_client(
+            control_actions.ParallelGripperCommand.Impl.GetResultService, f"{action}/get_result"
+        )
+        self._status_subscription = node.create_subscription(
+            action_msgs.GoalStatusArray, f"{action}/status", self._on_status, qos_profile_action_status_default
+        )
+
+    def _on_status(self, msg: action_msgs.GoalStatusArray) -> None:
+        goal_id = self.update_status(msg)
+        if goal_id is None or self._result_client is None:
+            return
+        request = control_actions.ParallelGripperCommand.Impl.GetResultService.Request(goal_id=goal_id)
+        future = self._result_client.call_async(request)
+        future.add_done_callback(partial(self.take_result, goal_id))
+
+    def update_status(self, msg: action_msgs.GoalStatusArray) -> unique_identifier_msgs.UUID | None:
+        """Tracks the newest goal and returns its id once, when it has finished."""
+        if not msg.status_list:
+            return None
+        latest = max(msg.status_list, key=lambda status: (status.goal_info.stamp.sec, status.goal_info.stamp.nanosec))
+        goal_id = bytes(latest.goal_info.goal_id.uuid)
+        if goal_id != self._goal_id:
+            self._goal_id = goal_id
+            self._result_requested = False
+            self._stalled = False
+            self._reached_goal = False
+        if self._result_requested or latest.status not in self._FINISHED:
+            return None
+        self._result_requested = True
+        return latest.goal_info.goal_id
+
+    def take_result(self, goal_id: unique_identifier_msgs.UUID, done: Future) -> None:
+        """Passes the answer of a result request on, reporting a call that failed."""
+        if done.cancelled():
+            return
+        error = done.exception()
+        if error is not None:
+            self._report_error(f"Failed to get the gripper result: {error}", error_type=type(error).__name__)
+            return
+        self.update_result(goal_id, done.result())
+
+    def update_result(
+        self,
+        goal_id: unique_identifier_msgs.UUID,
+        response: control_actions.ParallelGripperCommand.Impl.GetResultService.Response | None,
+    ) -> None:
+        """Takes stalled, reached_goal and the final state from the result of the newest goal."""
+        if response is None or bytes(goal_id.uuid) != self._goal_id:
+            return
+        result = response.result
+        self._stalled = bool(result.stalled)
+        self._reached_goal = bool(result.reached_goal)
+        if len(result.state.position):
+            self._value = self._state(result.state)
+
+    def get_observation(self, obs_dict: dict[str, Any] | None = None, **kwargs: Any) -> GripperState | None:
+        if self._value is None:
+            return None
+        return {**self._value, "stalled": self._stalled, "reached_goal": self._reached_goal}
+
+    def _preprocess(self, msg: control_actions.ParallelGripperCommand.Impl.FeedbackMessage) -> GripperState:
+        return self._state(msg.feedback.state)
+
+    @staticmethod
+    def _state(state: sensor_msgs.JointState) -> GripperState:
         return {
-            "position": float(feedback.position),
-            "effort": float(feedback.effort),
-            "stalled": bool(feedback.stalled),
-            "reached_goal": bool(feedback.reached_goal),
+            "position": float(state.position[0]) if len(state.position) else 0.0,
+            "effort": float(state.effort[0]) if len(state.effort) else 0.0,
+            "stalled": False,
+            "reached_goal": False,
         }
 
 

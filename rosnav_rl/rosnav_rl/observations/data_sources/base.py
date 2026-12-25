@@ -160,6 +160,9 @@ class Collector[RosMessageType, ProcessedDataType](DataSource, ErrorReportingMix
         """Converts raw message to internal format."""
         pass
 
+    def bind(self, node: Node, topic: str) -> None:
+        """Called with the resolved topic when the collector is subscribed."""
+
     def update(self, msg: RosMessageType) -> None:
         """
         Update the collector with a new message.

@@ -279,13 +279,13 @@ def main(args: list[str] | None = None) -> None:
     inference: ArenaInferenceNode | None = None
     try:
         inference = ArenaInferenceNode(node)
-        executor.spin_until_future_complete(executor.create_task(inference.start()))
+        executor.spin_until_future_complete(executor.create_task(inference.start))
         executor.spin()
     except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
         if inference is not None and rclpy.ok():
-            executor.spin_until_future_complete(executor.create_task(inference.stop()), timeout_sec=_RELEASE_TIMEOUT_S)
+            executor.spin_until_future_complete(executor.create_task(inference.stop), timeout_sec=_RELEASE_TIMEOUT_S)
         node.destroy_node()
         rclpy.try_shutdown()
 

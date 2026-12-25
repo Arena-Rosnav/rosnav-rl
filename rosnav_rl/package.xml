@@ -15,7 +15,9 @@
   <build_depend>rosnav_rl_msgs</build_depend>
 
   <!-- Core Dependencies -->
+  <exec_depend>action_msgs</exec_depend>
   <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>arena_humansim_msgs</exec_depend>
   <exec_depend>arena_people_msgs</exec_depend>
   <exec_depend>arena_robots</exec_depend>
   <exec_depend>arena_runtime_msgs</exec_depend>
@@ -29,6 +31,7 @@
   <exec_depend>sensor_msgs</exec_depend>
   <exec_depend>std_msgs</exec_depend>
   <exec_depend>tf_transformations</exec_depend>
+  <exec_depend>unique_identifier_msgs</exec_depend>
   <depend>rclpy</depend>
   <depend>geometry_msgs</depend>
   <depend>nav_msgs</depend>

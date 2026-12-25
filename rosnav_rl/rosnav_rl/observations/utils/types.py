@@ -629,8 +629,8 @@ ArmActionTrajectory = Annotated[
 GripperState = Annotated[
     dict[str, float | bool],
     DataSpec(
-        description="Gripper state from action feedback",
-        source="gripper action feedback topic (_action/feedback)",
+        description="Gripper state from the gripper action",
+        source="gripper action feedback topic (_action/feedback), with its status and result",
         units="position: meters, effort: Newtons",
         constraints="keys: position, effort, stalled, reached_goal",
         example="{'position': 0.085, 'effort': 5.0, 'stalled': False, 'reached_goal': True}",

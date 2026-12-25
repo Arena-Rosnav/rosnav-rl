@@ -6,14 +6,14 @@ namespace rosnav_rl_planner
 {
 
 void DRLController::configure(
-  const rclcpp_lifecycle::LifecycleNode::WeakPtr & parent,
+  const nav2::LifecycleNode::WeakPtr & parent,
   std::string name,
-  std::shared_ptr<tf2_ros::Buffer> tf,
+  nav2::TransformBuffer::SharedPtr tf,
   std::shared_ptr<nav2_costmap_2d::Costmap2DROS> costmap_ros)
 {
   // Initialization, load your DRL model, etc.
-  node_ = parent;
-  auto node = node_.lock();
+  std::shared_ptr<rclcpp_lifecycle::LifecycleNode> node = parent.lock();
+  node_ = node;
   plugin_name_ = name;
   tf_ = tf;
   costmap_ros_ = costmap_ros;
@@ -59,7 +59,7 @@ void DRLController::configure(
   // Create client with the callback group for proper execution
   client_ = node->create_client<rosnav_rl_msgs::srv::GetCommand>(
     service_name, 
-    rmw_qos_profile_services_default,
+    rclcpp::ServicesQoS(),
     callback_group_);
 
   // Create publisher for global plan
@@ -115,9 +115,10 @@ void DRLController::deactivate()
 geometry_msgs::msg::TwistStamped DRLController::computeVelocityCommands(
   const geometry_msgs::msg::PoseStamped & pose,
   const geometry_msgs::msg::Twist & velocity,
-  nav2_core::GoalChecker * goal_checker)
+  nav2_core::GoalChecker * /*goal_checker*/,
+  const nav_msgs::msg::Path & /*transformed_global_plan*/,
+  const geometry_msgs::msg::PoseStamped & /*global_goal*/)
 {
-  (void)goal_checker;
   current_velocity_ = velocity;
 
   geometry_msgs::msg::TwistStamped cmd_vel;
@@ -243,7 +244,7 @@ void DRLController::publishSubgoal()
   }
 }
 
-void DRLController::setPlan(const nav_msgs::msg::Path & path)
+void DRLController::newPathReceived(const nav_msgs::msg::Path & path)
 {
   // Store or process the global plan if needed
   global_plan_ = path;

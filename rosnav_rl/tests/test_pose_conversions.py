@@ -2,7 +2,8 @@
 
 import numpy as np
 import pytest
-from geometry_msgs.msg import Point, Pose, Pose2D, PoseWithCovariance, Quaternion
+from arena_humansim_msgs.msg import Pose2D
+from geometry_msgs.msg import Point, Pose, PoseWithCovariance, Quaternion
 from tf_transformations import quaternion_from_euler
 
 from rosnav_rl.observations.utils.pose import (

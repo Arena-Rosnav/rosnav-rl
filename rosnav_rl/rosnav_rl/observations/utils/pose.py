@@ -2,7 +2,8 @@ from collections.abc import Sequence
 from typing import Any
 
 import numpy as np
-from geometry_msgs.msg import Pose, Pose2D, PoseWithCovariance
+from arena_humansim_msgs.msg import Pose2D
+from geometry_msgs.msg import Pose, PoseWithCovariance
 
 DistanceToGoal = float
 AngleToGoal = float
