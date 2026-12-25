@@ -115,7 +115,7 @@ class ActionServer(ABC):
         except Exception as exc:
             # Gracefully handle transient observation failures (e.g. missing
             # topic data at startup) instead of crashing the whole node.
-            self.logger.warn(
+            self.logger.warning(
                 f"[Rosnav-RL] get_action failed — returning empty command. Reason: {type(exc).__name__}: {exc}"
             )
             return response

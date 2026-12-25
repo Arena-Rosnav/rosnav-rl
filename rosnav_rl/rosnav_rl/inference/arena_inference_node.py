@@ -214,7 +214,7 @@ class ArenaInferenceNode:
         try:
             observations = self.observation_manager.get_observations()
         except Exception as exc:
-            self.logger.warn(f"[rosnav_rl] get_observations failed: {type(exc).__name__}: {exc}")
+            self.logger.warning(f"[rosnav_rl] get_observations failed: {type(exc).__name__}: {exc}")
             return
         observations["is_terminal"] = False
 
@@ -225,7 +225,7 @@ class ArenaInferenceNode:
             try:
                 cmd = self.agent.get_action(observations, deterministic=self._agent_spec.deterministic_inference)
             except Exception as exc:
-                self.logger.warn(f"[rosnav_rl] get_action failed: {type(exc).__name__}: {exc}")
+                self.logger.warning(f"[rosnav_rl] get_action failed: {type(exc).__name__}: {exc}")
                 return
             if cmd.ndim == 2:
                 self._queued_commands = list(cmd[1:])

@@ -89,7 +89,7 @@ class WaitingStrategy:
         except TimeoutError as err:
             n = self._consecutive_failures.get(collector_name, 0) + 1
             self._consecutive_failures[collector_name] = n
-            self._logger.warn(f"Timeout waiting for '{collector_name}' after {timeout}s")
+            self._logger.warning(f"Timeout waiting for '{collector_name}' after {timeout}s")
             if collector.up_to_date_required and n >= self._STALL_THRESHOLD:
                 raise RuntimeError(
                     f"Sensor stall: '{collector_name}' timed out {n} consecutive "

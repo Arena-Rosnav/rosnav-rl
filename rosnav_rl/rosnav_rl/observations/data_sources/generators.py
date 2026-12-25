@@ -134,7 +134,7 @@ class RobotPoseTFGenerator(Generator[Pose2D]):
                     timeout=rclpy.duration.Duration(seconds=1.0),
                 )
                 if not available:
-                    self._node.get_logger().warn(
+                    self._node.get_logger().warning(
                         f"Waiting for transform from '{self.SOURCE_FRAME}' to"
                         f" '{self.TARGET_FRAME}': frame not yet available"
                     )
@@ -145,7 +145,7 @@ class RobotPoseTFGenerator(Generator[Pose2D]):
                 tf2_ros.ConnectivityException,
                 tf2_ros.ExtrapolationException,
             ) as e:
-                self._node.get_logger().warn(
+                self._node.get_logger().warning(
                     f"Waiting for transform from '{self.SOURCE_FRAME}' to '{self.TARGET_FRAME}': {e}"
                 )
                 return self._last_pose
@@ -166,7 +166,7 @@ class RobotPoseTFGenerator(Generator[Pose2D]):
             tf2_ros.ConnectivityException,
             tf2_ros.ExtrapolationException,
         ) as e:
-            self._node.get_logger().warn(
+            self._node.get_logger().warning(
                 f"Could not get transform from '{self.SOURCE_FRAME}' to '{self.TARGET_FRAME}': {e}"
             )
         return self._last_pose
@@ -1261,7 +1261,7 @@ class ObjectPoseTFGenerator(Generator[Pose3D]):
         if now - self._last_warn < self.WARN_PERIOD_S:
             return
         self._last_warn = now
-        self._node.get_logger().warn(message)
+        self._node.get_logger().warning(message)
 
     def _generate(self, **kwargs: Any) -> Pose3D:
         if not self._is_initialized:

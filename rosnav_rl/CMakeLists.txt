@@ -25,18 +25,20 @@ add_library(rosnav_rl_planner SHARED
 target_include_directories(rosnav_rl_planner PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>
+  ${nav2_core_INCLUDE_DIRS}
 )
 
-ament_target_dependencies(rosnav_rl_planner
-  rclcpp
-  geometry_msgs
-  nav_msgs
-  tf2
-  tf2_geometry_msgs
-  tf2_ros
-  nav2_core
-  pluginlib
-  rosnav_rl_msgs  # Add dependency
+target_link_libraries(rosnav_rl_planner
+  rclcpp::rclcpp
+  ${geometry_msgs_TARGETS}
+  ${nav_msgs_TARGETS}
+  tf2::tf2
+  tf2_geometry_msgs::tf2_geometry_msgs
+  tf2_ros::tf2_ros
+  ${nav2_core_TARGETS}
+  nav2_costmap_2d::nav2_costmap_2d_core
+  pluginlib::pluginlib
+  ${rosnav_rl_msgs_TARGETS}
 )
 
 # Python installation - NOW WORKS without conflict
