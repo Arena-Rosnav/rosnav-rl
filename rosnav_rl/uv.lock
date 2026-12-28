@@ -1771,33 +1771,33 @@ tuning = [
 
 [package.metadata]
 requires-dist = [
-    { name = "gymnasium", specifier = ">=1.0.0" },
-    { name = "mpi4py", specifier = ">=3.1.4" },
-    { name = "pydantic", specifier = ">=2.10.6" },
-    { name = "pygments", specifier = ">=2.18.0" },
-    { name = "ruamel-yaml", specifier = ">=0.17" },
-    { name = "sb3-contrib", specifier = ">=2.1.0" },
-    { name = "scipy", specifier = ">=1.10" },
-    { name = "shimmy", specifier = ">=1.3.0" },
-    { name = "stable-baselines3", specifier = ">=2.5.0" },
-    { name = "tensorboard", specifier = ">=2.12.2" },
-    { name = "tensorboardx", specifier = ">=2.6" },
+    { name = "gymnasium", specifier = "~=1.4" },
+    { name = "mpi4py", specifier = "~=4.1" },
+    { name = "pydantic", specifier = "~=2.14" },
+    { name = "pygments", specifier = "~=2.21" },
+    { name = "ruamel-yaml", specifier = "~=0.19.1" },
+    { name = "sb3-contrib", specifier = "~=2.9" },
+    { name = "scipy", specifier = "~=1.18" },
+    { name = "shimmy", specifier = "~=2.1" },
+    { name = "stable-baselines3", specifier = "~=2.9" },
+    { name = "tensorboard", specifier = "~=2.22" },
+    { name = "tensorboardx", specifier = "~=2.6" },
     { name = "torch", specifier = "~=2.15.0" },
-    { name = "torchdiffeq", specifier = ">=0.2.3" },
-    { name = "wandb", specifier = ">=0.13.9" },
+    { name = "torchdiffeq", specifier = "~=0.2.5" },
+    { name = "wandb", specifier = "~=0.32.0" },
 ]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "einops", specifier = ">=0.3.0" },
-    { name = "matplotlib", specifier = ">=3.0.0" },
-    { name = "pyinstrument", specifier = ">=5.0.3" },
+    { name = "einops", specifier = "~=0.8.2" },
+    { name = "matplotlib", specifier = "~=3.11,<3.13" },
+    { name = "pyinstrument", specifier = "~=5.1" },
 ]
 reachability = [
     { name = "hj-reachability", specifier = "==0.7.0" },
     { name = "jax", extras = ["cpu"], specifier = "==0.6.2" },
 ]
-tuning = [{ name = "optuna", specifier = ">=3.0.0" }]
+tuning = [{ name = "optuna", specifier = "~=5.1" }]
 
 [[package]]
 name = "ruamel-yaml"
