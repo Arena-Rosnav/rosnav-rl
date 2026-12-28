@@ -7,7 +7,7 @@ readme = "README.md"
 requires-python = "==3.12.*"
 license = { text = "MIT" }
 dependencies = [
-    "torch>=2.0.0",
+    "torch~=2.15.0",
     "wandb>=0.13.9",
     "tensorboard>=2.12.2",
     "torchdiffeq>=0.2.3",

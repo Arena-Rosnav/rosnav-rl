@@ -43,6 +43,8 @@ class _GymDelegatingWrapper(gym.Wrapper):
     that attributes like `id` (set by UUID) are visible on all outer wrappers.
     """
 
+    env: Any
+
     def __getattr__(self, name: str) -> Any:  # noqa: ANN401
         # Avoid infinite recursion if self.env is not yet set
         if name == "env":
