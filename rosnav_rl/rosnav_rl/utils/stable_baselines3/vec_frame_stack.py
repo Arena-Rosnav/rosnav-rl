@@ -58,7 +58,7 @@ class UpdatedStackedObservations(StackedObservations):
             self.stacked_observation_space = spaces.Box(
                 low=low,
                 high=high,
-                dtype=observation_space.dtype,  # type: ignore[arg-type]
+                dtype=observation_space.dtype,
             )
             self.stacked_obs = np.zeros((num_envs, *self.stacked_shape), dtype=observation_space.dtype)
         else:
