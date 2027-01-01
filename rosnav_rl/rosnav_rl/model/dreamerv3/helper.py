@@ -14,6 +14,7 @@ import rosnav_rl.model.dreamerv3.data as data_tools
 import rosnav_rl.model.dreamerv3.dreamer as dreamer
 import rosnav_rl.model.dreamerv3.tools as tools
 from rosnav_rl.model.dreamerv3.parallel import Damy, Parallel
+from rosnav_rl.utils.interrupts import saving
 
 if TYPE_CHECKING:
     from rosnav_rl.model.dreamerv3.cfg import DreamerV3Cfg
@@ -394,6 +395,11 @@ def train(
 
             # Save model checkpoint
             _save_checkpoint(agent=agent, logdir=logdir)
+    except KeyboardInterrupt:
+        print(f"Training interrupted by user.\nSaving latest to {logdir}, Ctrl-C again quits without it.", flush=True)
+        _save_checkpoint(agent=agent, logdir=logdir)
+        print("Saved latest.", flush=True)
+        raise
     finally:
         # Clean up environment resources
         _close_environments(train_envs + eval_envs)
@@ -457,7 +463,8 @@ def _save_checkpoint(agent: dreamer.Dreamer, logdir: pathlib.Path):
         "agent_state_dict": agent.state_dict(),
         "optims_state_dict": tools.recursively_collect_optim_state_dict(agent),
     }
-    torch.save(items_to_save, logdir / "latest.pt")
+    with saving(logdir / "latest.pt") as (model,):
+        torch.save(items_to_save, model)
 
 
 def _close_environments(envs: list[Parallel | Damy]):

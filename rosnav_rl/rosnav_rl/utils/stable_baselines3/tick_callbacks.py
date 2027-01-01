@@ -7,6 +7,7 @@ from rclpy.node import Node
 from stable_baselines3.common.callbacks import BaseCallback
 
 from rosnav_rl.utils.curriculum.curriculum_base import CurriculumBase, StageInput
+from rosnav_rl.utils.interrupts import saving
 
 
 def stage_at(stage_ticks: list[int], ticks: int) -> int:
@@ -83,6 +84,7 @@ class TickCheckpointCallback(BaseCallback):
         ticks = self.num_timesteps * self.ticks_per_step
         while self.pending and ticks >= self.pending[0]:
             target = self.pending.pop(0)
-            self.model.save(self.save_dir / f"tick_{target}")
+            with saving(self.save_dir / f"tick_{target}.zip") as (model,):
+                self.model.save(model)
             print(f"[CHECKPOINT] tick_{target} saved at tick {ticks}", flush=True)
         return True
