@@ -12,6 +12,7 @@ from stable_baselines3.common.vec_env import (
     VecNormalize,
 )
 
+from rosnav_rl.utils.interrupts import saving
 from rosnav_rl.utils.stable_baselines3.config import check_batch_size
 from rosnav_rl.utils.stable_baselines3.model.learning_rate_schedules import (
     load_lr_schedule,
@@ -322,9 +323,13 @@ class StableBaselinesModel(RL_Model[_SupportedStableBaselinesModels, "sb3_cfg.SB
         """
         if self.__env is None:
             raise ValueError("Environment not set.")
-        model_path = Path(dirpath) / f"{file_name}.zip"
-        self.model.save(model_path)
-        self.__env.save_normalization(Path(dirpath) / f"vec_normalize_{file_name}.pkl")
+        directory = Path(dirpath)
+        with saving(directory / f"{file_name}.zip", directory / f"vec_normalize_{file_name}.pkl") as (
+            model,
+            normalization,
+        ):
+            self.model.save(model)
+            self.__env.save_normalization(normalization)
 
     def load(self, path: str | Path, env: VecEnv | gym.Env | None = None) -> None:
         """

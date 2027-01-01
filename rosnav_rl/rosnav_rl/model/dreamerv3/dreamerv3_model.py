@@ -12,6 +12,7 @@ import rosnav_rl.spaces.observation_space.spaces as spaces
 from ...spaces.observation_space.spaces.base_observation_space import (
     BaseObservationSpace,
 )
+from ...utils.interrupts import saving
 from ...utils.type_aliases import EncodedObservationDict
 from ...utils.type_aliases.observation import ObservationDict
 from ..dreamerv3 import tools
@@ -228,7 +229,8 @@ class DreamerV3Model(RL_Model[Dreamer, "DreamerV3Cfg"]):
             "agent_state_dict": self._model.state_dict(),
             "optims_state_dict": tools.recursively_collect_optim_state_dict(self._model),
         }
-        torch.save(items_to_save, self._logdir / f"{file_name}.pt")
+        with saving(self._logdir / f"{file_name}.pt") as (model,):
+            torch.save(items_to_save, model)
 
     def load(self, file_name: str, *args: Any, missing_ok: bool = False, **kwargs: Any):
         """

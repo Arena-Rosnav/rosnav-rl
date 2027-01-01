@@ -1,5 +1,5 @@
-import os
 from collections.abc import Callable
+from pathlib import Path
 from typing import cast
 
 import gymnasium as gym
@@ -14,6 +14,8 @@ from stable_baselines3.common.vec_env import (
     sync_envs_normalization,
     unwrap_vec_normalize,
 )
+
+from rosnav_rl.utils.interrupts import saving
 
 
 class RosnavEvalCallback(EvalCallback):
@@ -127,16 +129,15 @@ class RosnavEvalCallback(EvalCallback):
                 if self.verbose >= 1:
                     print("New best mean reward!")
                 if self.best_model_save_path is not None:
-                    self.model.save(os.path.join(self.best_model_save_path, "best_model"))
-
+                    directory = Path(self.best_model_save_path)
                     vec_normalize = unwrap_vec_normalize(self.training_env)
-                    if vec_normalize is not None:
-                        vec_normalize.save(
-                            os.path.join(
-                                self.best_model_save_path,
-                                "vec_normalize_best_model.pkl",
-                            )
-                        )
+                    with saving(directory / "best_model.zip", directory / "vec_normalize_best_model.pkl") as (
+                        model,
+                        normalization,
+                    ):
+                        self.model.save(model)
+                        if vec_normalize is not None:
+                            vec_normalize.save(str(normalization))
 
                 self.best_mean_reward = mean_reward
 
