@@ -18,6 +18,7 @@ from sensor_msgs.msg import JointState
 from rosnav_rl.cfg.parameters import AgentParameters
 from rosnav_rl.observations.core.manager import ObservationManager
 from rosnav_rl.observations.data_sources.collectors import GripperStateCollector
+from rosnav_rl.observations.utils.types import GripperState
 
 NAMESPACE = "gripper_state_test"
 ACTION = "gripper_controller/gripper_cmd"
@@ -32,8 +33,9 @@ CONFIG = {
 }
 
 
-def feedback(position: float, effort: float) -> ParallelGripperCommand.Impl.FeedbackMessage:
+def feedback(position: float, effort: float, goal: int = 1) -> ParallelGripperCommand.Impl.FeedbackMessage:
     message = ParallelGripperCommand.Impl.FeedbackMessage()
+    message.goal_id.uuid = np.full(16, goal, dtype=np.uint8)
     message.feedback.state.position = [position]
     message.feedback.state.effort = [effort]
     return message
@@ -110,6 +112,52 @@ def test_a_new_goal_clears_the_last_result(collector: GripperStateCollector) -> 
 
     observation = collector.get_observation()
     assert (observation["stalled"], observation["reached_goal"]) == (False, False)
+
+
+def test_feedback_after_the_result_keeps_the_final_state(collector: GripperStateCollector) -> None:
+    goal_id = collector.update_status(GoalStatusArray(status_list=[status(1, GoalStatus.STATUS_SUCCEEDED)]))
+    collector.update_result(goal_id, result(0.5, reached_goal=True))
+
+    collector.update(feedback(0.25, 4.0))
+
+    assert collector.get_observation() == {"position": 0.5, "effort": 0.0, "stalled": False, "reached_goal": True}
+
+
+def test_feedback_of_the_next_goal_counts_before_its_first_status(collector: GripperStateCollector) -> None:
+    goal_id = collector.update_status(GoalStatusArray(status_list=[status(1, GoalStatus.STATUS_SUCCEEDED)]))
+    collector.update_result(goal_id, result(0.5, reached_goal=True))
+
+    collector.update(feedback(0.4, 3.0, goal=2))
+    collector.update_status(GoalStatusArray(status_list=[status(2, GoalStatus.STATUS_EXECUTING, sec=2)]))
+    collector.update(feedback(0.25, 4.0))
+
+    assert collector.get_observation() == {"position": 0.4, "effort": 3.0, "stalled": False, "reached_goal": False}
+
+
+def test_a_reader_sees_the_flags_and_the_position_of_a_result_together(collector: GripperStateCollector) -> None:
+    seen: list[GripperState | None] = []
+    reader = threading.Thread(target=lambda: seen.append(collector.get_observation()))
+
+    class ReadWhileTaken(ParallelGripperCommand.Result):
+        @property
+        def state(self) -> JointState:
+            if reader.ident is None:
+                reader.start()
+                reader.join(timeout=0.5)
+            return JointState(position=[0.5], effort=[6.0])
+
+        @state.setter
+        def state(self, value: JointState) -> None:
+            del value
+
+    collector.update(feedback(0.25, 4.0))
+    goal_id = collector.update_status(GoalStatusArray(status_list=[status(1, GoalStatus.STATUS_SUCCEEDED)]))
+    collector.update_result(
+        goal_id, ParallelGripperCommand.Impl.GetResultService.Response(result=ReadWhileTaken(reached_goal=True))
+    )
+    reader.join(timeout=10.0)
+
+    assert seen == [{"position": 0.5, "effort": 6.0, "stalled": False, "reached_goal": True}]
 
 
 def test_the_result_of_a_replaced_goal_is_dropped(collector: GripperStateCollector) -> None:

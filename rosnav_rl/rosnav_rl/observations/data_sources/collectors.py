@@ -5,6 +5,7 @@ Collectors are data sources that subscribe to external sources (e.g., ROS topics
 and preprocess the raw data into a clean, usable format.
 """
 
+import threading
 from functools import partial
 from typing import Any
 
@@ -255,7 +256,9 @@ class GripperStateCollector(Collector[control_actions.ParallelGripperCommand.Imp
     )
 
     def __init__(self, *args: Any, **kwargs: Any):
+        self._lock = threading.Lock()
         self._goal_id: bytes | None = None
+        self._settled_goal: bytes | None = None
         self._result_requested = False
         self._stalled = False
         self._reached_goal = False
@@ -286,15 +289,22 @@ class GripperStateCollector(Collector[control_actions.ParallelGripperCommand.Imp
             return None
         latest = max(msg.status_list, key=lambda status: (status.goal_info.stamp.sec, status.goal_info.stamp.nanosec))
         goal_id = bytes(latest.goal_info.goal_id.uuid)
-        if goal_id != self._goal_id:
-            self._goal_id = goal_id
-            self._result_requested = False
-            self._stalled = False
-            self._reached_goal = False
-        if self._result_requested or latest.status not in self._FINISHED:
-            return None
-        self._result_requested = True
+        with self._lock:
+            if goal_id != self._goal_id:
+                self._goal_id = goal_id
+                self._result_requested = False
+                self._stalled = False
+                self._reached_goal = False
+            if self._result_requested or latest.status not in self._FINISHED:
+                return None
+            self._result_requested = True
         return latest.goal_info.goal_id
+
+    def update(self, msg: control_actions.ParallelGripperCommand.Impl.FeedbackMessage) -> None:
+        """Takes the state from feedback, except for a goal whose result gave the final one."""
+        with self._lock:
+            if bytes(msg.goal_id.uuid) != self._settled_goal:
+                super().update(msg)
 
     def take_result(self, goal_id: unique_identifier_msgs.UUID, done: Future) -> None:
         """Passes the answer of a result request on, reporting a call that failed."""
@@ -312,18 +322,23 @@ class GripperStateCollector(Collector[control_actions.ParallelGripperCommand.Imp
         response: control_actions.ParallelGripperCommand.Impl.GetResultService.Response | None,
     ) -> None:
         """Takes stalled, reached_goal and the final state from the result of the newest goal."""
-        if response is None or bytes(goal_id.uuid) != self._goal_id:
+        if response is None:
             return
         result = response.result
-        self._stalled = bool(result.stalled)
-        self._reached_goal = bool(result.reached_goal)
-        if len(result.state.position):
-            self._value = self._state(result.state)
+        with self._lock:
+            if bytes(goal_id.uuid) != self._goal_id:
+                return
+            self._stalled = bool(result.stalled)
+            self._reached_goal = bool(result.reached_goal)
+            if len(result.state.position):
+                self._value = self._state(result.state)
+                self._settled_goal = self._goal_id
 
     def get_observation(self, obs_dict: dict[str, Any] | None = None, **kwargs: Any) -> GripperState | None:
-        if self._value is None:
-            return None
-        return {**self._value, "stalled": self._stalled, "reached_goal": self._reached_goal}
+        with self._lock:
+            if self._value is None:
+                return None
+            return {**self._value, "stalled": self._stalled, "reached_goal": self._reached_goal}
 
     def _preprocess(self, msg: control_actions.ParallelGripperCommand.Impl.FeedbackMessage) -> GripperState:
         return self._state(msg.feedback.state)
